@@ -40,6 +40,23 @@ Stages (`--stage fetch,prepare,run,uq,analyze`; default all but `uq`; each one s
 and skips fetch and prepare. `--shots a,b,c` restricts fetch and prepare to some shots, so they can be spread over jobs.
 `--runs TGLFNN:model,GKNN:model` selects the models; `--help` lists everything.
 
+### Time per stage
+
+Measured on one CPU node (128 cores) for the frozen lists. Each run writes its own stage times to the `timings` entry of
+the run manifest.
+
+| Stage | DIII-D (195 shots, 200 slices) | MAST (100 slices) | Parallel over |
+|-------|-------------------------------|-------------------|---------------|
+| `fetch` | median 8 min and 150 MB per shot | median 3 min and 0.6 MB per slice | `--n_fetch` simultaneous fetches (default 4) |
+| `prepare` | 16 min on 30 processes (3.4 h on one) | 2.4 min on one process | `--n_workers`, at most `--n_prepare` (default 30); DIII-D only |
+| `run` | 9.6 min on 60 processes | 6.6 min on 60 processes | `--n_workers` |
+| `analyze` | 1.4 min | 0.9 min | - |
+
+The fetch time is set by the data servers and varies a lot from shot to shot. In the DIII-D prepare stage a process
+needs a few minutes before its first shot and about 20 s per shot afterwards; with 60 processes starting together the
+first shot took over half an hour each and the stage 45 min, hence the limit of 30. A MAST slice is prepared in a second
+or two, so that stage stays in one process.
+
 ## Devices
 
 | | DIII-D | MAST |

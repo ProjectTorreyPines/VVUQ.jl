@@ -44,6 +44,51 @@ struct FluxMatchJob <: Function
 end
 
 """
+    PrepareJob(device, slices, settings)
+
+A preparation task that can be sent to worker processes. For `device == "D3D"`, `job(shot)` prepares every listed
+slice of the shot and returns `(text, seconds)`. For `"MAST"`, `job((raw, out))` prepares one slice and returns `(info, error_text, attempts, seconds)` with
+`info === nothing` on failure. A failed item is tried a second time, since the profile fitter has an intermittent error. `settings` holds the keywords of the device function. Needs FUSE on every process.
+"""
+struct PrepareJob <: Function
+    device::String
+    slices::Vector{Slice}
+    settings::NamedTuple
+end
+
+function (job::PrepareJob)(item)
+    t0 = time()
+    s = job.settings
+    if job.device == "D3D"
+        name = (shot, cer) -> "D3D_$(shot)_$(s.EFIT_tree)_$(s.PROFILES_tree)_$(cer).h5"
+        text = ""
+        for attempt in 1:2     # the profile fitter has an intermittent error that passes on a second attempt
+            text = try
+                prepare_d3d_shot(item, job.slices; h5dir=s.h5dir, h5name=name, outdir=s.outdir, EFIT_tree=s.EFIT_tree, PROFILES_tree=s.PROFILES_tree,
+                    CER_analysis_types=s.CER_analysis_types, max_dt=s.max_dt)[2]
+            catch e
+                isa(e, InterruptException) && rethrow(e)
+                "FAILED " * oneline(e)
+            end
+            startswith(text, "FAILED") || break
+        end
+        return (text, time() - t0)
+    end
+    raw, out = item
+    err = ""
+    for attempt in 1:2
+        try
+            return (prepare_mast_slice(raw, out; zeff=s.zeff), "", attempt, time() - t0)
+        catch e
+            isa(e, InterruptException) && rethrow(e)
+            rm(out; force=true)
+            err = oneline(e)
+        end
+    end
+    return (nothing, err, 2, time() - t0)
+end
+
+"""
     apply_theta!(dd, factors)
 
 Multiply the inputs selected by each key of `factors` (`name => factor`) by its value. Needs FUSE.
