@@ -25,7 +25,7 @@ function validate(lists; stages=["fetch", "prepare", "run", "analyze"], kw...)
     timed("run", () -> run_stage(slices, cfg))
     timed("uq", () -> uq_stage(slices, cfg))
     out = timed("analyze", () -> analyze_stage(slices, cfg))
-    for (stage, n) in (("fetch", cfg.n_fetch), ("run", cfg.n_workers), ("uq", cfg.n_workers))
+    for (stage, n) in (("fetch", cfg.n_fetch), ("prepare", cfg.device == "D3D" ? min(cfg.n_workers, cfg.n_prepare) : 1), ("run", cfg.n_workers), ("uq", cfg.n_workers))
         haskey(timings, stage) && (timings[stage]["parallel_tasks"] = n)
     end
     timings["n_slices"] = length(slices)
@@ -86,9 +86,13 @@ function parse_commandline(args)
         "--evolve_densities"
         help = "flux_match or fixed"
         "--n_workers"
-        help = "worker processes of the run and uq stages"
+        help = "worker processes of the prepare (DIII-D), run and uq stages"
         arg_type = Int
         default = 8
+        "--n_prepare"
+        help = "upper limit of worker processes in the prepare stage"
+        arg_type = Int
+        default = 30
         "--resume"
         help = "run and uq stages: keep existing results and only run the missing cases"
         action = :store_true
@@ -158,7 +162,7 @@ function main(args=ARGS)
     uncertainties = a["uncertainties"] === nothing ? nothing : Dict{String,Float64}(String(first(split(p, "="))) => parse(Float64, last(split(p, "="))) for p in csv(a["uncertainties"]))
     return validate(a["lists"]; stages=csv(a["stage"]), workdir=a["workdir"], database=a["database"], shots=parse.(Int, csv(a["shots"])), runs,
         neoclassical=a["neoclassical"], yanccnn_model=a["yanccnn_model"], rho_start=a["rho_start"], rho_end=a["rho_end"],
-        evolve_rotation=sym(a["evolve_rotation"]), evolve_densities=sym(a["evolve_densities"]), n_workers=a["n_workers"], resume=a["resume"],
+        evolve_rotation=sym(a["evolve_rotation"]), evolve_densities=sym(a["evolve_densities"]), n_workers=a["n_workers"], n_prepare=a["n_prepare"], resume=a["resume"],
         EFIT_tree=a["EFIT_TREE"], PROFILES_tree=a["PROFILES_TREE"], CER_analysis_types=csv(a["CER_ANALYSIS_TYPE"]), zeff=a["zeff"],
         n_fetch=a["n_fetch"], fetch_timeout=a["fetch_timeout"], max_dt=a["max_dt"], gate_tol=a["gate_tol"], gate_floor=a["gate_floor"],
         gate_rho_min=a["gate_rho_min"], reference=a["reference"], uncertainties, ensemble=a["ensemble"])

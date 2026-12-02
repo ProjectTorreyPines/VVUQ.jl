@@ -49,6 +49,7 @@ VVUQ.prepare_d3d_shot
 VVUQ.prepare_mast_slice
 VVUQ.fluxmatch_act
 VVUQ.FluxMatchJob
+VVUQ.PrepareJob
 VVUQ.apply_theta!
 VVUQ.seeded_dd
 ```
