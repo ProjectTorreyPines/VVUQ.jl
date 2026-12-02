@@ -41,6 +41,7 @@ jobs:
       - uses: codecov/codecov-action@v4
         with:
           files: lcov.info
+          flags: core
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
 
@@ -87,5 +88,17 @@ jobs:
             Pkg.instantiate()
           '
 
+      # coverage of this repository only (package and FUSE extension), so that the dependencies keep their compiled code
       - name: Run the workflow tests
-        run: julia --project=workflows/${{ matrix.workflow }} workflows/${{ matrix.workflow }}/test/runtests.jl
+        run: julia --project=workflows/${{ matrix.workflow }} --code-coverage=@${{ github.workspace }} workflows/${{ matrix.workflow }}/test/runtests.jl
+
+      - uses: julia-actions/julia-processcoverage@v1
+        with:
+          directories: src,ext
+
+      - uses: codecov/codecov-action@v4
+        with:
+          files: lcov.info
+          flags: workflow-${{ matrix.workflow }}
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false
