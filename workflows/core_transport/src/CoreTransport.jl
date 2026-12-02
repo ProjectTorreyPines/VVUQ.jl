@@ -27,6 +27,7 @@ include("fetch.jl")
 include("prepare.jl")
 include("run.jl")
 include("plots.jl")
+include("uq_plots.jl")
 include("analyze.jl")
 include("cli.jl")
 

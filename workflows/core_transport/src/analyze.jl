@@ -186,66 +186,61 @@ function analyze_stage(slices, cfg::Settings)
     return out
 end
 
-# Input-uncertainty bands from the uq stage: for every slice with a dual-number run, the linear 1 sigma of the predicted
-# thermal stored energy, the share of each input, and the deviation from experiment in sigma.
+# Input-uncertainty bands from the uq stage: for every slice with a dual-number run, the linear 1 sigma of the measured
+# and of the predicted thermal stored energy, the share of each input, and the deviation from experiment in sigma.
 function analyze_uq(records, cfg::Settings, out)
     inputs = inputs_of(cfg)
+    sigma_of = Dict(i.name => i.sigma for i in inputs)
     rows = []
     for r in records
         file = joinpath(uq_dir(cfg, r.fidelity), "linear_$(r.model)", "$(r.key).json")
         isfile(file) || continue
         u = JSON.parsefile(file; allownan=true)
-        haskey(u, "error") && continue
+        (haskey(u, "error") || !haskey(u, "dwth")) && continue
         names = Symbol.(u["inputs"])
-        sigma = Float64[something(findfirst(i -> i.name == n, inputs) === nothing ? nothing : inputs[findfirst(i -> i.name == n, inputs)].sigma, 0.0) for n in names]
-        d = Float64.(u["dwth"])
+        sigma = Float64[get(sigma_of, n, 0.0) for n in names]
+        d, d_in = Float64.(u["dwth"]), Float64.(u["dwth_input"])
         (all(isfinite, d) && isfinite(u["wth"])) || continue
         s = VVUQ.linear_sigma(d, sigma)
         ens = joinpath(uq_dir(cfg, r.fidelity), "ensemble_$(r.model)", "$(r.key).json")
         members = isfile(ens) ? Float64.(JSON.parsefile(ens; allownan=true)["wth_members"]) : Float64[]
+        # the measured and the predicted energy share inputs, so the deviation is scored with the sigma of their difference
+        s_diff = VVUQ.linear_sigma(d .- d_in, sigma)
         push!(rows, (; r.fidelity, r.model, r.key, r.shot, r.time_ms, r.mode, r.converged, r.wth_exp, wth=Float64(u["wth"]), wth_run=r.wth, sigma=s,
-            z=VVUQ.deviation_in_sigma(Float64(u["wth"]), r.wth_exp, s), names, shares=VVUQ.variance_shares(d, sigma),
-            sigma_ensemble=length(members) > 2 ? std(members) : NaN, n_ensemble=length(members), fm_error=get(u, "fm_error", NaN)))
+            sigma_exp=VVUQ.linear_sigma(d_in, sigma), sigma_diff=s_diff, z=VVUQ.deviation_in_sigma(Float64(u["wth"]), Float64(u["wth_input"]), s_diff),
+            names, sigmas=sigma, shares=VVUQ.variance_shares(d, sigma), sigma_ensemble=length(members) > 2 ? std(members) : NaN, n_ensemble=length(members),
+            fm_error=get(u, "fm_error", NaN), u))
     end
     isempty(rows) && return nothing
     names = rows[1].names
     open(joinpath(out, "uq_slices.csv"), "w") do io
-        println(io, "shot,time_ms,mode,fidelity,model,converged,Wth_exp,Wth_pred,Wth_pred_run_stage,sigma_Wth,sigma_Wth_ensemble,n_ensemble,deviation_in_sigma,", join(("share_$n" for n in names), ","))
+        println(io, "shot,time_ms,mode,fidelity,model,converged,Wth_exp,sigma_Wth_exp,Wth_pred,sigma_Wth_pred,sigma_Wth_pred_ensemble,n_ensemble,Wth_pred_run_stage,sigma_difference,deviation_in_sigma,",
+            join(("share_$n" for n in names), ","))
         for r in rows
-            @printf(io, "%d,%d,%s,%s,%s,%s,%.6g,%.6g,%.6g,%.6g,%.6g,%d,%.3f,%s\n", r.shot, r.time_ms, r.mode, r.fidelity, r.model, r.converged, r.wth_exp, r.wth, r.wth_run,
-                r.sigma, r.sigma_ensemble, r.n_ensemble, r.z, join((@sprintf("%.3f", x) for x in r.shares), ","))
+            @printf(io, "%d,%d,%s,%s,%s,%s,%.6g,%.6g,%.6g,%.6g,%.6g,%d,%.6g,%.6g,%.3f,%s\n", r.shot, r.time_ms, r.mode, r.fidelity, r.model, r.converged, r.wth_exp, r.sigma_exp,
+                r.wth, r.sigma, r.sigma_ensemble, r.n_ensemble, r.wth_run, r.sigma_diff, r.z, join((@sprintf("%.3f", x) for x in r.shares), ","))
         end
     end
     summary = []
-    println("\ninput-uncertainty bands (converged slices): 1 sigma inputs ", join(("$(i.name) $(round(100 * i.sigma; digits=1))%" for i in inputs), ", "))
-    println("mode  fidelity model                            N  sigma(Wth)/Wth  |dev|<1s  |dev|<2s  median dev  largest share")
+    println("\ninput-uncertainty bands (flux-matched slices): 1 sigma inputs ", join(("$(i.name) $(round(100 * i.sigma; digits=1))%" for i in inputs), ", "))
+    println("mode  fidelity model                            N  sigma(Wth)/Wth  of difference  |dev|<1s  |dev|<2s  median dev  largest share")
     for mode in unique(r.mode for r in rows), (f, m) in unique((r.fidelity, r.model) for r in rows)
         kept = [r for r in rows if r.mode == mode && r.fidelity == f && r.model == m && r.converged]
         isempty(kept) && continue
         z = [r.z for r in kept]
         share = mean(reduce(hcat, [r.shares for r in kept]); dims=2)[:]
+        ens = [r for r in kept if isfinite(r.sigma_ensemble)]
         rec = Dict("mode" => mode, "fidelity" => f, "model" => m, "N" => length(kept), "sigma_over_wth_median" => median(r.sigma / r.wth for r in kept),
+            "sigma_difference_over_wth_median" => median(r.sigma_diff / r.wth for r in kept),
             "within_1_sigma" => count(x -> abs(x) <= 1, z) / length(z), "within_2_sigma" => count(x -> abs(x) <= 2, z) / length(z),
             "deviation_median" => median(z), "mean_shares" => Dict(string(n) => s for (n, s) in zip(names, share)),
-            "run_stage_mismatch_max" => maximum(abs(r.wth - r.wth_run) / r.wth_run for r in kept))
+            "run_stage_mismatch_max" => maximum(abs(r.wth - r.wth_run) / r.wth_run for r in kept),
+            "N_ensemble" => length(ens), "linear_over_ensemble_sigma_median" => isempty(ens) ? nothing : median(r.sigma / r.sigma_ensemble for r in ens))
         push!(summary, rec)
-        @printf("%-5s %-8s %-31s %3d %12.1f %% %8.0f %% %8.0f %% %10.2f  %s %.0f %%\n", mode, f, m, length(kept), 100 * rec["sigma_over_wth_median"],
-            100 * rec["within_1_sigma"], 100 * rec["within_2_sigma"], rec["deviation_median"], names[argmax(share)], 100 * maximum(share))
+        @printf("%-5s %-8s %-31s %3d %12.1f %% %11.1f %% %8.0f %% %8.0f %% %10.2f  %s %.0f %%\n", mode, f, m, length(kept), 100 * rec["sigma_over_wth_median"],
+            100 * rec["sigma_difference_over_wth_median"], 100 * rec["within_1_sigma"], 100 * rec["within_2_sigma"], rec["deviation_median"], names[argmax(share)], 100 * maximum(share))
     end
     open(io -> JSON.print(io, summary, 2), joinpath(out, "uq_summary.json"), "w")
-    # predicted against measured thermal stored energy with the input band
-    runs = unique((r.fidelity, r.model) for r in rows)
-    panels = []
-    for (f, m) in runs
-        kept = [r for r in rows if r.fidelity == f && r.model == m && r.converged]
-        isempty(kept) && continue
-        x, y, e = [r.wth_exp for r in kept] ./ 1e6, [r.wth for r in kept] ./ 1e6, [r.sigma for r in kept] ./ 1e6
-        top = 1.05 * max(maximum(x), maximum(y .+ e))
-        p = scatter(x, y; yerror=e, ms=3, msw=0.5, alpha=0.7, color=:royalblue, label="1 sigma from inputs (N=$(length(kept)))", xlabel="W_th experiment [MJ]",
-            ylabel="W_th flux-matched [MJ]", title="$f $m", titlefontsize=7, legend=:topleft, xlims=(0, top), ylims=(0, top), aspect_ratio=1)
-        plot!(p, [0, top], [0, top]; color=:black, label="")
-        push!(panels, p)
-    end
-    isempty(panels) || savefig(plot(panels...; layout=(1, length(panels)), size=(480 * length(panels), 460)), joinpath(out, "wth_uq.png"))
+    uq_figures(rows, cfg, out)
     return summary
 end
