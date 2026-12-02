@@ -47,10 +47,15 @@ the lists from there and checks them against the checksums above.
 ## 2. Run record -> CMF server
 
 \`cmf_store/\` is a local CMF repository written by cmflib: \`mlmd\` (the metadata) and \`artifacts/\` (the lists,
-scripts, run manifests and result tables that the metadata refers to; their tracked copies are in \`dvc_store/\`).
-Pipeline name: \`vvuq-$workflow\`. It was initialised with \`cmf init local\` and no server. To publish, from inside
-\`cmf_store/\`: re-run \`cmf init\` with the server address, then \`cmf metadata push -p vvuq-$workflow\` (and
-\`cmf artifact push -p vvuq-$workflow\` if the artifacts are to be stored as well).
+scripts, run manifests and result tables that the metadata refers to; their tracked copies are in
+\`cmf_store/.dvc/cache\`). Pipeline name: \`vvuq-$workflow\`. It was initialised with \`cmf init local\` and no server,
+so its settings are placeholders: the git remote and the artifact store point at folders of the machine it was made
+on (\`dvc_store/\` is that artifact store, still empty), and the server address is \`http://127.0.0.1:80\`. To publish,
+from inside \`cmf_store/\`: re-run \`cmf init\` with the server address, which replaces these settings, then
+\`cmf metadata push -p vvuq-$workflow\` (only \`mlmd\` is needed for this) and, if the artifacts are to be stored as
+well, \`cmf artifact push -p vvuq-$workflow\`.
+
+The run manifests, and with them the metadata, contain the paths of the work folders on the machine of the run.
 
 \`manifests/\` holds the run manifests the store was built from. \`SHA256SUMS\` covers every file of this bundle.
 NOTE
