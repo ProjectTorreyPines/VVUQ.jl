@@ -1,0 +1,22 @@
+name = "pedestal"
+version = "0.0.1"
+description = "Predicted pedestal height and width (EPED-NN) against the measured pedestal"
+stages = ["fetch", "prepare", "run", "uq", "analyze"]
+entry = "run.jl"
+status = "skeleton"
+
+# no list yet, see lists/README.md
+[lists]
+
+# models to compare: ActorEPED.nn_model values of FUSE
+[models]
+historic = "fixed_nesep_ratio"
+candidate = "variable_nesep_ratio"
+
+# 1 sigma of the uncertain inputs of the uq stage (same stand-in table as core_transport)
+[uncertainties]
+Te = 0.125
+Ti = 0.20
+ne = 0.125
+B0 = 0.02
+Ip = 0.02

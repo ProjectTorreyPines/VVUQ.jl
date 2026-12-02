@@ -2,8 +2,10 @@ const RHO_ERR = 0.0:0.025:1.0
 
 # relative error profiles [%] of the flux-matched result against the input, on RHO_ERR
 function profile_errors(input_file, result_file)
-    cp0 = IMAS.json2imas(input_file; show_warnings=false).core_profiles.profiles_1d[1]
-    cp1 = IMAS.json2imas(result_file; show_warnings=false).core_profiles.profiles_1d[1]
+    # a file holds one time slice (DIII-D) or the slice at its `global_time` among neighbours (MAST)
+    current(dd) = length(dd.core_profiles.profiles_1d) == 1 ? dd.core_profiles.profiles_1d[1] : dd.core_profiles.profiles_1d[]
+    cp0 = current(IMAS.json2imas(input_file; show_warnings=false))
+    cp1 = current(IMAS.json2imas(result_file; show_warnings=false))
     on(cp, y) = IMAS.interp1d(cp.grid.rho_tor_norm, y).(RHO_ERR)
     err(y0, y1) = abs.(y0 .- y1) ./ abs.(y0) .* 100
     # profiles themselves: experiment (exp) and flux-matched (pred); ne in 1e18 m^-3, w0 = |toroidal rotation frequency|
@@ -18,7 +20,7 @@ const FONT = "Computer Modern"
 const FIDELITY_LABEL = Dict("TGLFNN" => "TGLF-NN", "GKNN" => "GKNN")
 const PROFILE_YLABEL = (Te=raw"$T_e\ [\mathrm{eV}]$", Ti=raw"$T_i\ [\mathrm{eV}]$", ne=raw"$n_e\ [10^{18}\mathrm{m^{-3}}]$", w0=raw"$\omega_{0}\ [\mathrm{s^{-1}}]$")
 model_label(model) = uppercase(replace(replace(model, "_withnegD" => " negD"), "_" => " "))
-device_title(device) = uppercase(device) == "D3D" ? "DIII-D" : device
+device_title(device) = uppercase(device) == "D3D" ? "DIII-D" : uppercase(device)
 mean_std(data) = (mean(data), length(data) > 1 ? std(data) : zero(first(data)))
 
 # predicted against experimental thermal stored energy as a 2D histogram in subplot `sp`

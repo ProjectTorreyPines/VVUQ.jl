@@ -1,41 +1,36 @@
 """
     VVUQ
 
-Validation of FUSE transport models against frozen lists of experimental time slices.
+Shared library of the validation workflows in this repository (see `workflows/`).
 
-The workflow has four stages, each of which skips what is already done:
-
-  - `fetch`    DIII-D shot data through the Fusion Data Platform (FDP)
-  - `prepare`  one single-time FUSE input per listed (shot, time)
-  - `run`      `FUSE.StudyTGLFdb` flux-matches every input with every model
-  - `analyze`  convergence gate, error metrics and figures
-
-See [`validate`](@ref) for the Julia entry point and [`main`](@ref) for the command line.
+The core has no heavy dependencies: slice lists, list sources with checksums, convergence gate, error metrics,
+input-uncertainty propagation, stage bookkeeping and the run manifest. The functions that need FUSE (turning a
+DIII-D or MAST slice into a FUSE `dd`, running a flux match, seeding uncertain inputs) are declared here and
+implemented in the package extension that loads together with FUSE.
 """
 module VVUQ
 
-import FUSE
 import JSON
-import LaTeXStrings
-import ArgParse
-using Plots
-using Distributed
+import SHA
+import TOML
+import ForwardDiff
 using Printf
 using Statistics
 using Dates
-
-const IMAS = FUSE.IMAS
+using Random
 
 include("lists.jl")
-include("settings.jl")
+include("sources.jl")
 include("gate.jl")
-include("fetch.jl")
-include("prepare.jl")
-include("run.jl")
-include("plots.jl")
-include("analyze.jl")
-include("cli.jl")
+include("metrics.jl")
+include("uq.jl")
+include("stages.jl")
+include("provenance.jl")
+include("fuse_api.jl")
 
-export Slice, Settings, read_lists, lists_dir, converged, validate
+export Slice, read_lists, converged
+export mean_relative_error, ratio_statistics, median_absolute_relative_error, fraction_within
+export UncertainInput, uncertain_inputs, linear_sigma, variance_shares, deviation_in_sigma
+export load_workflow, resolve_list, write_manifest
 
 end

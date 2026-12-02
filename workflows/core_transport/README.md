@@ -1,0 +1,125 @@
+# Core transport validation
+
+Flux-matching predictions of FUSE against experiment: for every listed time slice the measured profiles are taken as
+the starting point and as the boundary condition, the turbulent and neoclassical transport models are flux-matched
+against the heating sources, and the predicted temperature, density and rotation profiles and the thermal stored energy
+are compared with the measured ones.
+
+## Files
+
+| Path | Content |
+|------|---------|
+| `lists/d3d_Lmode_100.txt`, `lists/d3d_Hmode_100.txt` | 100 L-mode and 100 H-mode DIII-D time slices, one per shot |
+| `lists/mast_100.txt` | 100 MAST time slices, one per shot, with the beam energies |
+| `reference/*.csv` | per-slice errors of the reference runs on the listed slices |
+| `run.jl` | command line |
+| `src/` | the stages |
+| `workflow.toml` | lists with checksums, table of input uncertainties |
+| `launchers/` | example batch launcher |
+
+## Run it
+
+```bash
+julia --project=. run.jl lists/d3d_Lmode_100.txt lists/d3d_Hmode_100.txt --workdir WORK_D3D --reference reference/d3d_reference_metrics.csv
+julia --project=. run.jl lists/mast_100.txt --workdir WORK_MAST --reference reference/mast_reference_metrics.csv
+```
+
+One run handles one device. From Julia: `include("src/CoreTransport.jl"); CoreTransport.validate(lists; workdir="WORK")`.
+
+Stages (`--stage fetch,prepare,run,uq,analyze`; default all but `uq`; each one skips what is already done):
+
+| Stage | What it does | Output in the work folder |
+|-------|--------------|---------------------------|
+| `fetch` | raw data of each shot or slice | `h5/` (DIII-D), `raw/` (MAST) |
+| `prepare` | profile fits and sources, one FUSE input per listed slice | `db/fuse_prepared_inputs/` |
+| `run` | flux match of every input with every model | `results/<fidelity>_<setup>/` |
+| `uq` | propagation of the input uncertainties (optional) | `uq/<fidelity>_<setup>/` |
+| `analyze` | acceptance, error tables, figures | `analysis/<setup>/` |
+
+`--database DIR` validates an existing folder of prepared inputs (`DIR/fuse_prepared_inputs/ods_<shot>_<time_ms>.json`)
+and skips fetch and prepare. `--shots a,b,c` restricts fetch and prepare to some shots, so they can be spread over jobs.
+`--runs TGLFNN:model,GKNN:model` selects the models; `--help` lists everything.
+
+## Devices
+
+| | DIII-D | MAST |
+|---|---|---|
+| data source | Fusion Data Platform (FDP); needs `fdp login` | public FAIR MAST archive; no credentials |
+| fetch command | `VVUQ_FDP_PYTHON` (default `fdp run python -I`) | `VVUQ_MAST_PYTHON` (default `python`; needs numpy, xarray, zarr, s3fs) |
+| profiles | Thomson and charge exchange fitted by FUSE on EFIT02 | Thomson and charge exchange fitted by FUSE on the archive EFIT |
+| sources | FUSE beam, EC and ohmic sources | FUSE beam (on-axis geometry) and ohmic sources |
+| flux-matching grid | rho = 0.1 to 0.75 | rho = 0.2 to 0.75 |
+| evolved | Te, Ti, electron density, rotation | Te, Ti |
+| neoclassical model | Hirshman-Sigmar (`--neoclassical yanccnn` for the Yancc-NN surrogate) | Yancc-NN surrogate |
+| models | TGLF-NN SAT3 (DIII-D) and GKNN on it | TGLF-NN SAT3 (DIII-D + MAST-U + NSTX), GKNN on it, TGLF-NN SAT3 (MAST-U) |
+| convergence gate scored at | every radius | rho >= 0.3 |
+| extra acceptance | none | fitted thermal energy within 0.45-1.1 of the EFIT stored energy |
+| assumed, not measured | none | flat Zeff of 1.5 with carbon as the only impurity; pure deuterium beam |
+
+The Yancc-NN surrogates are large files; if the installed NeoclassicalTransport package does not carry them, pass the
+path of the model with `--yanccnn_model`.
+
+## Acceptance
+
+A slice counts as flux-matched when, for the electron and the ion heat flux and at every scored radius with a positive
+target,
+
+    |Q_model + Q_neoclassical - Q_target| <= max(0.3 |Q_target|, 0.15 max_rho |Q_target|).
+
+Errors are scored on flux-matched slices only, because an unconverged flux match keeps the measured profiles.
+
+## How the slices were selected
+
+**DIII-D.** The pool is a database of 7577 time slices that had been flux-matched with six transport models: five
+TGLF-NN models (SAT0-quench, SAT0, SAT1, SAT2, SAT3) and the SAT3 model with the GKNN correction, on rho = 0.1 to 0.75
+with electron and ion temperature, density and rotation evolved. The last column of each list gives the criterion a
+slice met: `all6` (flux-matched for all six models) or `sat3+gknn` (flux-matched for the SAT3 TGLF-NN and the GKNN
+runs; used to fill a list where fewer than 100 shots met `all6`). Further conditions: one slice per shot; shot 148980
+or later (earlier shots lack the charge-exchange impurity data the profile fit needs); the FDP export of the shot loads
+in FUSE. Within a shot the slice with the smallest spread of errors between the models is taken, and the shots are
+drawn evenly over the shot-number range with a fixed random seed.
+
+**MAST.** The pool is a set of stationary beam-heated phases of the FAIR MAST archive, one per shot, that were
+flux-matched with the three models of the table above. The 100 listed slices are drawn, evenly over the shot-number
+range and with a fixed random seed, from those that are flux-matched for all three models. Only these 100 slices and
+their reference errors are published here.
+
+## Uncertainty quantification
+
+The measured inputs are uncertain, and the `uq` stage asks how much of the difference between prediction and
+measurement that uncertainty can explain. The data do not yet carry uncertainties from an integrated data analysis, so
+a fixed table stands in for them (`[uncertainties]` in `workflow.toml`, 1 sigma):
+
+| Input | 1 sigma | What is scaled |
+|-------|---------|----------------|
+| Ti, rotation | 20 % | ion temperature profile; toroidal rotation profile |
+| Te, ne | 12.5 % | electron temperature profile; electron and thermal ion density profiles |
+| NB power | 10 % | beam sources (heat, particles, torque, driven current) |
+| EC power | 5 % | EC sources (heat, driven current) |
+| Ip, Bt | 2 % | consistent rescaling of the stored equilibrium |
+
+Each input is a scale factor with nominal value 1. The flux match is run once on a FUSE `dd` whose numbers carry
+derivatives (forward-mode automatic differentiation), which gives every predicted quantity y together with
+dy/dln(input). The band is the linear combination of independent inputs,
+
+    sigma_y = sqrt( sum_k (dy/dln(theta_k) * sigma_k)^2 ).
+
+`analyze` then reports, per mode and model, the band of the thermal stored energy, the share of each input in it, and
+the deviation from the measurement in sigma (`uq_summary.json`, `uq_slices.csv`, `wth_uq.png`).
+
+Limits to keep in mind:
+- Each input is one factor for a whole profile: fully correlated along the radius, and independent of the other inputs.
+- The measured profiles are the boundary condition of the flux match, so their uncertainty enters the prediction directly.
+- Zeff is not varied.
+- The band is linear. `--ensemble N` adds N sampled runs per slice, whose spread is reported next to the linear band.
+
+## Output of `analyze`
+
+`metrics.json` and the printed table give, per mode and model, how many slices were listed, prepared, run and
+flux-matched, the mean relative error of Te, Ti, ne (averaged over rho <= `rho_end`) and of the thermal stored energy,
+and the median and rms deviation of the predicted-to-measured stored energy ratio. With `--reference`, the errors of
+the reference runs on the same slices are printed next to them. `slice_errors.csv` has one line per slice and model.
+
+Figures: `flux_convergence.png` (predicted against target heat fluxes), `wth.png` (stored energy),
+`profile_errors.png`, `quad_profile_<mode>mode_<fidelity>` (every flux-matched slice with mean and spread) and
+`compare_profiles_<mode>mode` (the runs side by side on the slices that are flux-matched for all of them).
