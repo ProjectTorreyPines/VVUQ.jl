@@ -39,3 +39,5 @@ import VVUQ
         @test hasmethod(VVUQ.prepare_mast_slice, Tuple{String,String}) && hasmethod(VVUQ.seeded_dd, Tuple{CoreTransport.IMAS.DD{Float64},Vector{Symbol}})
     end
 end
+
+include("extension.jl")
