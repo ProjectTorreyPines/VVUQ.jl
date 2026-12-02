@@ -1,0 +1,15 @@
+[deps]
+ArgParse = "c7e460c6-2fb9-53a9-8c5b-16f535851c63"
+FUSE = "e64856f0-3bb8-4376-b4b7-c03396503992"
+JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
+Printf = "de0858da-6303-5e67-8744-51eddeeeb8d7"
+Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+VVUQ = "a805ef1c-ad79-41bd-a9e3-3983ddbd7ed3"
+
+[compat]
+ArgParse = "1"
+FUSE = "1.2"
+JSON = "1"
+VVUQ = "0.2"
+julia = "1.11"

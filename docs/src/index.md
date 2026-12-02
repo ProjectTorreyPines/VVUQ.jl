@@ -1,31 +1,30 @@
 # VVUQ.jl
 
-Validation of [FUSE](https://github.com/ProjectTorreyPines/FUSE.jl) transport models against experiment, on frozen
-lists of time slices.
+Verification, validation and uncertainty quantification of [FUSE](https://github.com/ProjectTorreyPines/FUSE.jl)
+models against experiment.
 
-The package takes plain-text lists of time slices, fetches the DIII-D data from scratch through the Fusion Data
-Platform (FDP), runs the FUSE flux matcher on every slice and compares the predicted profiles and stored energy with
-the measured ones. The lists are frozen, so a rerun (for example with a newly trained transport model) is scored on the
-same slices as the previous one.
+The repository is a collection of validation workflows. Each workflow has its own folder with its scripts, its frozen
+lists of discharges and time slices, and a README. A workflow can be rerun at any time (for example with a newly
+trained model) and is then scored on the same slices as before.
 
-## Quick start
+| Workflow | What is validated | Devices | Status |
+|----------|-------------------|---------|--------|
+| Core transport | flux-matched profiles and thermal stored energy from TGLF-NN and GKNN, with input-uncertainty bands | DIII-D, MAST | working |
+| Pedestal | pedestal height and width from EPED-NN | DIII-D | skeleton |
 
-Install the package in a Julia environment that has the FUSE registry. The fetch stage also needs the FDP environment
-with OMAS and a valid `fdp login`.
+## What every workflow has in common
 
-```julia
-using VVUQ
-validate(joinpath.(lists_dir(), ["d3d_Lmode_100.txt", "d3d_Hmode_100.txt"]);
-    workdir="WORK", reference=joinpath(lists_dir(), "d3d_reference_metrics.csv"))
-```
+- **Stages.** `fetch` (raw data) → `prepare` (model inputs) → `run` (the models) → `uq` (optional: propagation of input
+  uncertainties) → `analyze` (acceptance, metrics, figures). Each stage skips what is already done.
+- **`workflow.toml`.** Name, version, stages, the lists with their checksums and their address in the FDP origin, and
+  the table of input uncertainties.
+- **Frozen lists.** One slice per line, `device shot time_ms [mode [extra ...]]`, verified against a checksum.
+- **Run manifest.** Every run records the workflow, the repository commit, the lists, the settings, the package
+  versions and the result files, for registration in the Common Metadata Framework.
 
-The same run from the command line:
+## The shared library
 
-```bash
-julia --project=. scripts/run_fluxmatch_validation.jl lists/d3d_Lmode_100.txt lists/d3d_Hmode_100.txt \
-      --workdir WORK --reference lists/d3d_reference_metrics.csv
-```
-
-  - [Workflow](@ref): the four stages, their options and their output
-  - [Slice lists](@ref): the list format and how the shipped DIII-D slices were selected
-  - [API Reference](@ref)
+The package `VVUQ` itself is small and has no heavy dependencies: lists, checksums, the convergence gate, error
+metrics, linear propagation of input uncertainties, stage bookkeeping and the run manifest. The functions that need
+FUSE (DIII-D and MAST data into a FUSE `dd`, the flux-matching case runner, seeding of uncertain inputs) are in a
+package extension that loads together with FUSE. See the [API Reference](@ref).

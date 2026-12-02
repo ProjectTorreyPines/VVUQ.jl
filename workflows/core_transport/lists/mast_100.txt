@@ -1,0 +1,102 @@
+# MAST time slices for core transport validation, one per shot (FAIR MAST archive)
+# device shot time_ms mode beam energies [keV]
+MAST 23394 270 all e_ss=63.10
+MAST 23600 255 all e_ss=67.45
+MAST 23812 275 all e_ss=65.06
+MAST 23825 320 all e_ss=64.45
+MAST 23827 245 all e_ss=64.55
+MAST 23899 285 all e_ss=65.96
+MAST 24121 265 all e_ss=66.98
+MAST 24214 285 all e_ss=68.40 e_sw=60.60
+MAST 24221 285 all e_ss=68.34 e_sw=60.61
+MAST 24309 350 all e_ss=68.24 e_sw=59.37
+MAST 24357 330 all e_ss=67.25 e_sw=59.67
+MAST 24405 340 all e_ss=67.19
+MAST 24416 340 all e_ss=67.41
+MAST 24435 225 all e_ss=67.34
+MAST 24449 275 all e_ss=67.39
+MAST 24459 310 all e_ss=67.28 e_sw=58.67
+MAST 24498 320 all e_ss=67.27
+MAST 24499 355 all e_ss=67.26
+MAST 24502 285 all e_ss=67.30
+MAST 24517 245 all e_ss=66.62
+MAST 24532 340 all e_ss=66.72
+MAST 24534 340 all e_ss=66.78
+MAST 24552 250 all e_ss=66.92 e_sw=59.77
+MAST 24772 255 all e_ss=65.90 e_sw=60.79
+MAST 24775 265 all e_ss=66.63 e_sw=60.82
+MAST 26339 280 all e_ss=64.00
+MAST 26364 365 all e_ss=64.46
+MAST 26517 315 all e_ss=66.56
+MAST 26527 280 all e_ss=66.80
+MAST 26581 335 all e_ss=66.63
+MAST 26584 295 all e_ss=66.79
+MAST 26833 280 all e_ss=64.94
+MAST 26862 345 all e_ss=58.88 e_sw=59.31
+MAST 26870 330 all e_ss=66.45 e_sw=59.41
+MAST 26888 280 all e_ss=58.79
+MAST 26922 325 all e_ss=66.01 e_sw=59.64
+MAST 27113 260 all e_ss=65.90 e_sw=60.34
+MAST 27150 260 all e_ss=65.35
+MAST 27157 265 all e_ss=65.43
+MAST 27168 245 all e_ss=65.96 e_sw=60.43
+MAST 27177 280 all e_ss=57.08
+MAST 27251 360 all e_ss=64.95
+MAST 27254 375 all e_ss=66.02 e_sw=60.70
+MAST 27271 270 all e_ss=66.09
+MAST 27293 275 all e_ss=65.91
+MAST 27333 320 all e_ss=66.36 e_sw=60.84
+MAST 27381 280 all e_ss=65.37
+MAST 27398 305 all e_ss=66.03
+MAST 27431 265 all e_ss=66.17 e_sw=60.94
+MAST 27488 280 all e_ss=66.05
+MAST 27489 265 all e_ss=65.85
+MAST 27530 245 all e_ss=66.21 e_sw=60.94
+MAST 27564 305 all e_ss=66.55 e_sw=60.94
+MAST 27635 380 all e_ss=63.28 e_sw=58.64
+MAST 27658 320 all e_ss=66.13 e_sw=58.60
+MAST 27788 265 all e_ss=62.11 e_sw=46.89
+MAST 27938 335 all e_ss=60.20
+MAST 28036 345 all e_ss=67.56 e_sw=63.09
+MAST 28060 355 all e_ss=65.30 e_sw=65.17
+MAST 28077 330 all e_ss=65.98 e_sw=64.98
+MAST 28181 265 all e_ss=50.53 e_sw=44.98
+MAST 28183 260 all e_ss=61.96
+MAST 28193 315 all e_ss=52.87
+MAST 28220 255 all e_ss=66.72
+MAST 28243 300 all e_ss=67.25 e_sw=66.05
+MAST 28322 350 all e_ss=67.57
+MAST 28347 235 all e_ss=60.13
+MAST 29036 290 all e_ss=60.84 e_sw=60.23
+MAST 29160 290 all e_ss=71.43 e_sw=61.42
+MAST 29194 320 all e_ss=60.68 e_sw=61.31
+MAST 29251 330 all e_ss=61.15 e_sw=60.35
+MAST 29362 315 all e_ss=68.78 e_sw=59.71
+MAST 29418 285 all e_ss=70.81 e_sw=59.75
+MAST 29421 265 all e_ss=71.31 e_sw=59.80
+MAST 29471 300 all e_ss=70.79
+MAST 29473 270 all e_ss=71.11 e_sw=57.78
+MAST 29545 325 all e_ss=70.71
+MAST 29547 335 all e_ss=70.79
+MAST 29562 405 all e_ss=54.58
+MAST 29565 320 all e_ss=70.32
+MAST 29571 330 all e_ss=70.66
+MAST 29785 335 all e_ss=69.98
+MAST 29795 275 all e_ss=70.09 e_sw=60.47
+MAST 29801 405 all e_ss=70.23
+MAST 29887 260 all e_ss=69.65
+MAST 29893 335 all e_ss=69.99 e_sw=59.52
+MAST 29925 275 all e_ss=60.87
+MAST 29971 245 all e_ss=69.55 e_sw=60.29
+MAST 29981 340 all e_ss=69.89 e_sw=44.25
+MAST 30064 440 all e_ss=70.79 e_sw=61.62
+MAST 30095 425 all e_ss=71.13 e_sw=61.77
+MAST 30116 310 all e_ss=70.75
+MAST 30142 425 all e_ss=70.63
+MAST 30165 295 all e_ss=70.41
+MAST 30191 340 all e_ss=69.46
+MAST 30289 350 all e_ss=70.18 e_sw=62.16
+MAST 30312 265 all e_ss=71.34
+MAST 30339 270 all e_ss=52.41 e_sw=61.13
+MAST 30383 250 all e_ss=70.53
+MAST 30417 435 all e_ss=70.73 e_sw=61.31

@@ -1,0 +1,34 @@
+name = "core_transport"
+version = "0.2.0"
+description = "FUSE flux-matching predictions of profiles and thermal stored energy against experiment"
+stages = ["fetch", "prepare", "run", "uq", "analyze"]
+entry = "run.jl"
+
+# Frozen slice lists. `origin` is the address of the list in the FDP origin (empty until it is published there);
+# `sha256` is checked whenever a list is resolved.
+[lists.d3d_Lmode_100]
+file = "lists/d3d_Lmode_100.txt"
+origin = ""
+sha256 = "bc87de43c9a2b65e8a23ac337b86811574d3fee9323b65c0741354d5364b42bd"
+
+[lists.d3d_Hmode_100]
+file = "lists/d3d_Hmode_100.txt"
+origin = ""
+sha256 = "e201834d725cc502bb49c7135c9f59f42d190a6d73c04f644b16562304e33713"
+
+[lists.mast_100]
+file = "lists/mast_100.txt"
+origin = ""
+sha256 = "39cc421c744dc6c1a4c54c656e2ec65a44bc4ca12c1b2c7fc6b43ac0b0ca9185"
+
+# 1 sigma of the uncertain inputs of the uq stage, as fractions of the nominal value. They stand in for measured
+# uncertainties until the data carry them.
+[uncertainties]
+Te = 0.125
+Ti = 0.20
+ne = 0.125
+rot = 0.20
+Pnb = 0.10
+Pec = 0.05
+B0 = 0.02
+Ip = 0.02

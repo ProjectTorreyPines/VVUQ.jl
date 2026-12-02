@@ -1,3 +1,17 @@
+# slices rejected before scoring: fitted thermal energy inconsistent with the equilibrium reconstruction (a failed fit or mapping)
+function excluded_slices(slices, cfg::Settings)
+    cfg.wth_fit_over_efit === nothing && return Set{String}()
+    lo, hi = cfg.wth_fit_over_efit
+    out = Set{String}()
+    for s in slices
+        meta = joinpath(prepared_meta_dir(cfg), "$(key(s)).json")
+        isfile(meta) || continue
+        q = JSON.parsefile(meta; allownan=true)["wth_fit_over_efit"]
+        (q === nothing || !(lo <= q <= hi)) && push!(out, key(s))
+    end
+    return out
+end
+
 """
     analyze_stage(slices, cfg)
 
@@ -15,18 +29,19 @@ function analyze_stage(slices, cfg::Settings)
     tol, floor = cfg.gate_tol, cfg.gate_floor
 
     records = []     # one per (fidelity, model, slice)
-    for fidelity in cfg.fidelity, model in cfg.models
+    excluded = excluded_slices(slices, cfg)
+    for (fidelity, model) in cfg.runs
         file = joinpath(results_dir(cfg, fidelity), "data_frame_$(model).json")
         isfile(file) || (@warn "no results for $fidelity $model ($file)"; continue)
-        for row in load_rows(file)
+        for row in VVUQ.load_rows(file)
             shot, time_ms = round(Int, row["shot"]), round(Int, row["timef"])   # JSON may hand back floats
             k = "$(shot)_$(time_ms)"
-            haskey(mode_of, k) || continue
-            ok = converged(row; tol, floor)
+            (haskey(mode_of, k) && !(k in excluded)) || continue
+            ok = VVUQ.converged(row; tol, floor, rho_min=cfg.gate_rho_min)
             pe = try
                 profile_errors(joinpath(prepared, "ods_$k.json"), joinpath(results_dir(cfg, fidelity), "ods_$k", "result_dd_$(model).json"))
             catch e
-                @warn "profiles of $k ($fidelity $model): $(oneline(e))"
+                @warn "profiles of $k ($fidelity $model): $(VVUQ.oneline(e))"
                 nothing
             end
             push!(records, (; fidelity=String(fidelity), model=String(model), key=k, shot, time_ms, mode=mode_of[k],
@@ -37,7 +52,7 @@ function analyze_stage(slices, cfg::Settings)
     rmean(v) = mean(v[inside])
     re_wth(r) = 100 * abs(r.wth - r.wth_exp) / r.wth_exp
 
-    # per-slice table
+    # per-slice table; a reference row is labelled by `fidelity:model` or, when one model is run per fidelity, by the fidelity
     reference = Dict{Tuple{String,String},Vector{Float64}}()
     if !isempty(cfg.reference)
         lines = readlines(cfg.reference)
@@ -47,11 +62,12 @@ function analyze_stage(slices, cfg::Settings)
             reference[("$(f[col["shot"]])_$(f[col["time_ms"]])", f[col["model"]])] = parse.(Float64, [f[col[c]] for c in ("mre_Te", "mre_Ti", "mre_ne", "re_Wth")])
         end
     end
+    ref_of(r) = get(reference, (r.key, "$(r.fidelity):$(r.model)"), get(reference, (r.key, r.fidelity), nothing))
     open(joinpath(out, "slice_errors.csv"), "w") do io
         println(io, "shot,time_ms,mode,fidelity,model,converged,mre_Te,mre_Ti,mre_ne,re_Wth,Wth_exp,Wth_pred,ref_mre_Te,ref_mre_Ti,ref_mre_ne,ref_re_Wth")
         for r in records
             e = r.pe === nothing ? (NaN, NaN, NaN) : (rmean(r.pe.Te), rmean(r.pe.Ti), rmean(r.pe.ne))
-            ref = get(reference, (r.key, r.fidelity), fill(NaN, 4))
+            ref = something(ref_of(r), fill(NaN, 4))
             @printf(io, "%d,%d,%s,%s,%s,%s,%.3f,%.3f,%.3f,%.3f,%.6g,%.6g,%.3f,%.3f,%.3f,%.3f\n", r.shot, r.time_ms, r.mode, r.fidelity, r.model,
                 r.converged, e..., re_wth(r), r.wth_exp, r.wth, ref...)
         end
@@ -60,18 +76,20 @@ function analyze_stage(slices, cfg::Settings)
     # summary: errors over the converged slices only (an unconverged flux match keeps the input profiles)
     summary = []
     println("\nmode  fidelity model                           listed prepared ran converged   Te    Ti    ne   Wth  [mean relative error %, rho <= $(cfg.rho_end)]")
-    for mode in modes, fidelity in unique(r.fidelity for r in records), model in unique(r.model for r in records)
+    for mode in modes, (fidelity, model) in unique((r.fidelity, r.model) for r in records)
         rs = [r for r in records if r.mode == mode && r.fidelity == fidelity && r.model == model]
         kept = [r for r in rs if r.converged && r.pe !== nothing]
         m(q) = isempty(kept) ? NaN : mean(rmean(getfield(r.pe, q)) for r in kept)
         wth = isempty(kept) ? NaN : mean(re_wth.(kept))
-        ref = [reference[(r.key, fidelity)] for r in kept if haskey(reference, (r.key, fidelity))]
+        ref = [ref_of(r) for r in kept if ref_of(r) !== nothing]
+        wstat = VVUQ.ratio_statistics([r.wth / r.wth_exp for r in kept])
         rec = Dict("mode" => mode, "fidelity" => fidelity, "model" => model, "N_listed" => count(s -> s.mode == mode, slices),
             "N_prepared" => n_prepared[mode], "N_ran" => length(rs), "N_converged" => length(kept),
             "mre_Te" => m(:Te), "mre_Ti" => m(:Ti), "mre_ne" => m(:ne), "mre_Wth" => wth,
-            "wth_ratio_median" => isempty(kept) ? NaN : median(r.wth / r.wth_exp for r in kept),
+            "wth_ratio_median" => wstat.median, "wth_ratio_rms_deviation" => wstat.rms_deviation, "wth_ratio_within_20" => wstat.within_20,
+            "N_excluded" => count(s -> s.mode == mode && key(s) in excluded, slices),
             "reference_on_same_slices" => isempty(ref) ? nothing : Dict(zip(("mre_Te", "mre_Ti", "mre_ne", "mre_Wth"), mean(ref))),
-            "neoclassical" => cfg.neoclassical, "rho_end" => cfg.rho_end, "gate_tol" => tol, "gate_floor" => floor)
+            "neoclassical" => cfg.neoclassical, "rho_end" => cfg.rho_end, "gate_tol" => tol, "gate_floor" => floor, "gate_rho_min" => cfg.gate_rho_min)
         push!(summary, rec)
         @printf("%-5s %-8s %-31s %6d %8d %3d %9d %5.1f %5.1f %5.1f %5.1f\n", mode, fidelity, model, rec["N_listed"], rec["N_prepared"], rec["N_ran"],
             rec["N_converged"], rec["mre_Te"], rec["mre_Ti"], rec["mre_ne"], rec["mre_Wth"])
@@ -163,6 +181,71 @@ function analyze_stage(slices, cfg::Settings)
             foreach(k -> println(io, k), common)
         end
     end
+    analyze_uq(records, cfg, out)
     println("\nanalysis written to $out")
     return out
+end
+
+# Input-uncertainty bands from the uq stage: for every slice with a dual-number run, the linear 1 sigma of the predicted
+# thermal stored energy, the share of each input, and the deviation from experiment in sigma.
+function analyze_uq(records, cfg::Settings, out)
+    inputs = inputs_of(cfg)
+    rows = []
+    for r in records
+        file = joinpath(uq_dir(cfg, r.fidelity), "linear_$(r.model)", "$(r.key).json")
+        isfile(file) || continue
+        u = JSON.parsefile(file; allownan=true)
+        haskey(u, "error") && continue
+        names = Symbol.(u["inputs"])
+        sigma = Float64[something(findfirst(i -> i.name == n, inputs) === nothing ? nothing : inputs[findfirst(i -> i.name == n, inputs)].sigma, 0.0) for n in names]
+        d = Float64.(u["dwth"])
+        (all(isfinite, d) && isfinite(u["wth"])) || continue
+        s = VVUQ.linear_sigma(d, sigma)
+        ens = joinpath(uq_dir(cfg, r.fidelity), "ensemble_$(r.model)", "$(r.key).json")
+        members = isfile(ens) ? Float64.(JSON.parsefile(ens; allownan=true)["wth_members"]) : Float64[]
+        push!(rows, (; r.fidelity, r.model, r.key, r.shot, r.time_ms, r.mode, r.converged, r.wth_exp, wth=Float64(u["wth"]), wth_run=r.wth, sigma=s,
+            z=VVUQ.deviation_in_sigma(Float64(u["wth"]), r.wth_exp, s), names, shares=VVUQ.variance_shares(d, sigma),
+            sigma_ensemble=length(members) > 2 ? std(members) : NaN, n_ensemble=length(members), fm_error=get(u, "fm_error", NaN)))
+    end
+    isempty(rows) && return nothing
+    names = rows[1].names
+    open(joinpath(out, "uq_slices.csv"), "w") do io
+        println(io, "shot,time_ms,mode,fidelity,model,converged,Wth_exp,Wth_pred,Wth_pred_run_stage,sigma_Wth,sigma_Wth_ensemble,n_ensemble,deviation_in_sigma,", join(("share_$n" for n in names), ","))
+        for r in rows
+            @printf(io, "%d,%d,%s,%s,%s,%s,%.6g,%.6g,%.6g,%.6g,%.6g,%d,%.3f,%s\n", r.shot, r.time_ms, r.mode, r.fidelity, r.model, r.converged, r.wth_exp, r.wth, r.wth_run,
+                r.sigma, r.sigma_ensemble, r.n_ensemble, r.z, join((@sprintf("%.3f", x) for x in r.shares), ","))
+        end
+    end
+    summary = []
+    println("\ninput-uncertainty bands (converged slices): 1 sigma inputs ", join(("$(i.name) $(round(100 * i.sigma; digits=1))%" for i in inputs), ", "))
+    println("mode  fidelity model                            N  sigma(Wth)/Wth  |dev|<1s  |dev|<2s  median dev  largest share")
+    for mode in unique(r.mode for r in rows), (f, m) in unique((r.fidelity, r.model) for r in rows)
+        kept = [r for r in rows if r.mode == mode && r.fidelity == f && r.model == m && r.converged]
+        isempty(kept) && continue
+        z = [r.z for r in kept]
+        share = mean(reduce(hcat, [r.shares for r in kept]); dims=2)[:]
+        rec = Dict("mode" => mode, "fidelity" => f, "model" => m, "N" => length(kept), "sigma_over_wth_median" => median(r.sigma / r.wth for r in kept),
+            "within_1_sigma" => count(x -> abs(x) <= 1, z) / length(z), "within_2_sigma" => count(x -> abs(x) <= 2, z) / length(z),
+            "deviation_median" => median(z), "mean_shares" => Dict(string(n) => s for (n, s) in zip(names, share)),
+            "run_stage_mismatch_max" => maximum(abs(r.wth - r.wth_run) / r.wth_run for r in kept))
+        push!(summary, rec)
+        @printf("%-5s %-8s %-31s %3d %12.1f %% %8.0f %% %8.0f %% %10.2f  %s %.0f %%\n", mode, f, m, length(kept), 100 * rec["sigma_over_wth_median"],
+            100 * rec["within_1_sigma"], 100 * rec["within_2_sigma"], rec["deviation_median"], names[argmax(share)], 100 * maximum(share))
+    end
+    open(io -> JSON.print(io, summary, 2), joinpath(out, "uq_summary.json"), "w")
+    # predicted against measured thermal stored energy with the input band
+    runs = unique((r.fidelity, r.model) for r in rows)
+    panels = []
+    for (f, m) in runs
+        kept = [r for r in rows if r.fidelity == f && r.model == m && r.converged]
+        isempty(kept) && continue
+        x, y, e = [r.wth_exp for r in kept] ./ 1e6, [r.wth for r in kept] ./ 1e6, [r.sigma for r in kept] ./ 1e6
+        top = 1.05 * max(maximum(x), maximum(y .+ e))
+        p = scatter(x, y; yerror=e, ms=3, msw=0.5, alpha=0.7, color=:royalblue, label="1 sigma from inputs (N=$(length(kept)))", xlabel="W_th experiment [MJ]",
+            ylabel="W_th flux-matched [MJ]", title="$f $m", titlefontsize=7, legend=:topleft, xlims=(0, top), ylims=(0, top), aspect_ratio=1)
+        plot!(p, [0, top], [0, top]; color=:black, label="")
+        push!(panels, p)
+    end
+    isempty(panels) || savefig(plot(panels...; layout=(1, length(panels)), size=(480 * length(panels), 460)), joinpath(out, "wth_uq.png"))
+    return summary
 end
