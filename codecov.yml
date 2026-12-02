@@ -1,0 +1,3 @@
+# The FUSE extension needs FUSE, which the package tests do not load; it is exercised by the workflow runs instead
+ignore:
+  - "ext"
