@@ -2,10 +2,14 @@ const RHO_ERR = 0.0:0.025:1.0
 
 # relative error profiles [%] of the flux-matched result against the input, on RHO_ERR
 function profile_errors(input_file, result_file)
-    # a file holds one time slice (DIII-D) or the slice at its `global_time` among neighbours (MAST)
-    current(dd) = length(dd.core_profiles.profiles_1d) == 1 ? dd.core_profiles.profiles_1d[1] : dd.core_profiles.profiles_1d[]
-    cp0 = current(IMAS.json2imas(input_file; show_warnings=false))
-    cp1 = current(IMAS.json2imas(result_file; show_warnings=false))
+    # a file holds one time slice (DIII-D) or the slice it was saved at among neighbours (MAST)
+    function current(file)
+        dd = IMAS.json2imas(file; show_warnings=false)
+        length(dd.core_profiles.profiles_1d) == 1 && return dd.core_profiles.profiles_1d[1]
+        return dd.core_profiles.profiles_1d[argmin(abs.(dd.core_profiles.time .- VVUQ.stored_global_time(file)))]
+    end
+    cp0 = current(input_file)
+    cp1 = current(result_file)
     on(cp, y) = IMAS.interp1d(cp.grid.rho_tor_norm, y).(RHO_ERR)
     err(y0, y1) = abs.(y0 .- y1) ./ abs.(y0) .* 100
     # profiles themselves: experiment (exp) and flux-matched (pred); ne in 1e18 m^-3, w0 = |toroidal rotation frequency|

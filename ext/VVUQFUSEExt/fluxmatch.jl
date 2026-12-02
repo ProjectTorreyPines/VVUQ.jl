@@ -19,6 +19,18 @@ end
 
 case_name(file) = first(split(basename(file), "."))
 
+# A prepared input with one time slice gets FUSE's study preprocessing. One with several slices (MAST: the slice and
+# its neighbours, needed by the profile fit) is complete as written and only has to be put back at the time it was
+# saved at, because reading a file sets the last time.
+function load_case(file::AbstractString)
+    dd = IMAS.json2imas(file; show_warnings=false)
+    length(dd.core_profiles.profiles_1d) == 1 && return FUSE.preprocess_dd(file)
+    t = VVUQ.stored_global_time(file)
+    t === nothing && error("$file has several time slices and no stored global_time")
+    dd.global_time = t
+    return dd
+end
+
 # actor parameters of one case: the density channel depends on the species of the slice
 function case_act(job::VVUQ.FluxMatchJob, dd)
     act = deepcopy(job.act)
@@ -37,7 +49,7 @@ function run_case(job::VVUQ.FluxMatchJob, file::AbstractString)
     outdir = joinpath(job.outdir, case_name(file))
     mkpath(outdir)
     try
-        dd = FUSE.preprocess_dd(file)
+        dd = load_case(file)
         act = case_act(job, dd)
         timefn = match(r"(\d+)\.\w+$", file)
         timef = timefn !== nothing ? parse(Int, timefn.captures[1]) : 0
@@ -73,23 +85,26 @@ function uq_case(job::VVUQ.FluxMatchJob, file::AbstractString)
     names = Symbol[i.name for i in job.inputs]
     out = Dict{String,Any}("case" => case_name(file), "model" => job.model, "inputs" => String.(names), "sigma" => [i.sigma for i in job.inputs], "rho" => UQ_RHO)
     try
-        dd0 = FUSE.preprocess_dd(file)
-        wth0, _ = uq_outputs(dd0)
-        out["wth_input"] = wth0
+        dd0 = load_case(file)
         act = case_act(job, dd0)
         dd = VVUQ.seeded_dd(dd0, names)
+        part(x) = Float64[ForwardDiff.partials(x, k) for k in eachindex(names)]
+        # values and derivatives are stored twice: of the measured state (suffix `_input`) and of the flux-matched one
+        function store!(suffix)
+            wth, prof = uq_outputs(dd)
+            out["wth" * suffix] = ForwardDiff.value(wth)
+            out["dwth" * suffix] = part(wth)
+            for q in keys(prof)
+                v = getfield(prof, q)
+                out[string(q) * suffix] = ForwardDiff.value.(v)
+                out["d" * string(q) * suffix] = [Float64[ForwardDiff.partials(x, k) for x in v] for k in eachindex(names)]
+            end
+        end
+        store!("_input")
         t0 = time()
         actor = FUSE.ActorCoreTransport(dd, act)
         out["seconds"] = time() - t0
-        wth, prof = uq_outputs(dd)
-        part(x) = Float64[ForwardDiff.partials(x, k) for k in eachindex(names)]
-        out["wth"] = ForwardDiff.value(wth)
-        out["dwth"] = part(wth)
-        for q in keys(prof)
-            v = getfield(prof, q)
-            out[string(q)] = ForwardDiff.value.(v)
-            out["d" * string(q)] = [Float64[ForwardDiff.partials(x, k) for x in v] for k in eachindex(names)]
-        end
+        store!("")
         fm = actor.tr_actor
         out["fm_error"] = Float64(ForwardDiff.value(fm.error))
         out["ad_info"] = Dict(string(k) => v for (k, v) in fm.ad_info)
@@ -109,7 +124,7 @@ function ensemble_case(job::VVUQ.FluxMatchJob, file::AbstractString)
     for _ in 1:job.n_ensemble
         f = VVUQ.sample_factors(job.inputs, rng)
         try
-            dd = FUSE.preprocess_dd(file)
+            dd = load_case(file)
             VVUQ.apply_theta!(dd, f)
             FUSE.ActorCoreTransport(dd, case_act(job, dd))
             push!(wth, uq_outputs(dd)[1])

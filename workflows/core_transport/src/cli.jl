@@ -11,23 +11,37 @@ function validate(lists; stages=["fetch", "prepare", "run", "analyze"], kw...)
     stages = VVUQ.select_stages(stages, STAGES)
     isempty(cfg.database) || (stages = filter(st -> st in ("run", "uq", "analyze"), stages))
     println("$(cfg.device): $(length(slices)) slices on $(length(unique(s.shot for s in slices))) shots; stages: $(join(stages, ", ")); workdir: $(workdir(cfg))")
-    "fetch" in stages && fetch_stage(slices, cfg)
-    "prepare" in stages && prepare_stage(slices, cfg)
-    "run" in stages && run_stage(slices, cfg)
-    "uq" in stages && uq_stage(slices, cfg)
-    out = "analyze" in stages ? analyze_stage(slices, cfg) : nothing
-    write_run_manifest(lists, stages, cfg, out)
+    timings = Dict{String,Any}()
+    function timed(stage, f)
+        stage in stages || return nothing
+        t0 = time()
+        result = f()
+        timings[stage] = Dict("wall_seconds" => round(time() - t0; digits=1))
+        @printf("[%s] stage finished in %.0f s\n", stage, time() - t0)
+        return result
+    end
+    timed("fetch", () -> fetch_stage(slices, cfg))
+    timed("prepare", () -> prepare_stage(slices, cfg))
+    timed("run", () -> run_stage(slices, cfg))
+    timed("uq", () -> uq_stage(slices, cfg))
+    out = timed("analyze", () -> analyze_stage(slices, cfg))
+    for (stage, n) in (("fetch", cfg.n_fetch), ("run", cfg.n_workers), ("uq", cfg.n_workers))
+        haskey(timings, stage) && (timings[stage]["parallel_tasks"] = n)
+    end
+    timings["n_slices"] = length(slices)
+    timings["n_shots"] = length(unique(s.shot for s in slices))
+    write_run_manifest(lists, stages, cfg, out, timings)
     return cfg
 end
 
 # record of the run for the provenance tools (provenance/record_cmf.py)
-function write_run_manifest(lists, stages, cfg::Settings, analysis)
+function write_run_manifest(lists, stages, cfg::Settings, analysis, timings)
     settings = Dict{String,Any}(string(f) => getfield(cfg, f) for f in fieldnames(Settings))
     settings["runs"] = ["$f:$m" for (f, m) in cfg.runs]
     outputs = analysis === nothing ? String[] : [joinpath(analysis, f) for f in ("metrics.json", "slice_errors.csv", "uq_summary.json", "uq_slices.csv")]
     packages = VVUQ.package_versions(["VVUQ", "FUSE", "IMAS", "IMASdd", "TurbulentTransport", "NeoclassicalTransport", "GACODE", "ForwardDiff"])
     file = joinpath(workdir(cfg), "manifests", "run_manifest_$(Dates.format(Dates.now(), "yyyymmdd_HHMMSS")).json")
-    return VVUQ.write_manifest(file; workflow=VVUQ.load_workflow(WORKFLOW_DIR), lists, stages, settings, outputs, packages)
+    return VVUQ.write_manifest(file; workflow=VVUQ.load_workflow(WORKFLOW_DIR), lists, stages, settings, outputs, packages, timings)
 end
 
 function parse_commandline(args)
