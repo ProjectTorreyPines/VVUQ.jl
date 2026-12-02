@@ -123,3 +123,14 @@ const CORE_TRANSPORT = joinpath(pkgdir(VVUQ), "workflows", "core_transport")
         end
     end
 end
+
+@testset "stored global time" begin
+    mktempdir() do dir
+        f = joinpath(dir, "dd.json")
+        write(f, "{\"core_profiles\":{\"time\":[0.26,0.27,0.28]},\"global_time\":0.27,\"summary\":{}}")
+        @test VVUQ.stored_global_time(f) == 0.27
+        write(f, "{\"summary\":{}}")
+        @test VVUQ.stored_global_time(f) === nothing
+        @test VVUQ.stored_global_time(joinpath(dir, "dd.h5")) === nothing
+    end
+end

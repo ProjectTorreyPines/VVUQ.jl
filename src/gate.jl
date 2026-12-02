@@ -11,6 +11,18 @@ function load_rows(file)
     return [Dict(k => raw[k][i] for k in ks) for i in eachindex(raw[ks[1]])]
 end
 
+"""
+    stored_global_time(file)
+
+The `global_time` written in a FUSE `dd` JSON file, or `nothing`. A file with several time slices is read back at its
+last time, so the slice it was saved at has to be restored from this value.
+"""
+function stored_global_time(file::AbstractString)
+    endswith(file, ".json") || return nothing
+    m = match(r"\"global_time\"\s*:\s*([-+0-9.eE]+)", read(file, String))
+    return m === nothing ? nothing : parse(Float64, m.captures[1])
+end
+
 function channel_converged(row, ch; tol, floor, rho_min)
     pred = Float64.(row["$(ch)_TGLF"]) .+ Float64.(row["$(ch)_neoc"])
     target = Float64.(row["$(ch)_target"])

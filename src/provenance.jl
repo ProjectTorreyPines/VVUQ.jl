@@ -23,13 +23,15 @@ function package_versions(names)
 end
 
 """
-    write_manifest(file; workflow, lists, stages, settings, outputs=String[], packages=Dict())
+    write_manifest(file; workflow, lists, stages, settings, outputs=String[], packages=Dict(), timings=Dict())
 
 Write the record of one run: the workflow (name, version, repository commit), the lists with their checksums and
-origins, the stages that ran, the settings, the package versions, and the output files with their checksums. This file
+origins, the stages that ran with their wall-clock times, the settings, the package versions, and the output files with
+their checksums. This file
 is what `provenance/record_cmf.py` registers in the Common Metadata Framework.
 """
-function write_manifest(file::AbstractString; workflow::AbstractDict, lists, stages, settings::AbstractDict, outputs=String[], packages=Dict{String,String}())
+function write_manifest(file::AbstractString; workflow::AbstractDict, lists, stages, settings::AbstractDict, outputs=String[], packages=Dict{String,String}(),
+    timings=Dict{String,Any}())
     entry(path) = Dict("path" => abspath(path), "sha256" => sha256_file(path))
     declared = get(workflow, "lists", Dict())
     origin_of(path) = something((get(e, "origin", "") for (_, e) in declared if basename(get(e, "file", "")) == basename(path))..., "")
@@ -39,6 +41,8 @@ function write_manifest(file::AbstractString; workflow::AbstractDict, lists, sta
         "time" => string(Dates.now()),
         "lists" => [merge(entry(l), Dict("origin" => origin_of(l))) for l in lists],
         "stages" => collect(stages),
+        "timings" => timings,
+        "host" => Dict("name" => gethostname(), "cpu_threads" => Sys.CPU_THREADS),
         "settings" => settings,
         "packages" => packages,
         "outputs" => [entry(o) for o in outputs if isfile(o)])
