@@ -109,10 +109,12 @@ function VVUQ.prepare_mast_slice(rawfile::AbstractString, outfile::AbstractStrin
         sum(ok) >= 2 || continue
         ch = resize!(dd.charge_exchange.channel, length(dd.charge_exchange.channel) + 1)[end]
         ch.name = @sprintf("ss_%03d", ic)
-        ch.position.r.time = tcx; ch.position.r.data = fill(rcx[ic], length(tcx))
+        ch.position.r.time = copy(tcx); ch.position.r.data = fill(rcx[ic], length(tcx))
         # exactly 0.0 here is turned into NaN by the fitter's outlier removal, so use the Thomson laser height
-        # (1.5 cm above the midplane; immaterial for the mapping)
-        ch.position.z.time = tcx; ch.position.z.data = fill(Float64(ts["z"]), length(tcx))
+        # (1.5 cm above the midplane; immaterial for the mapping). The nanometre offset per channel keeps the heights
+        # of two channels from being equal: the fitter's time averaging keys a dictionary on these records, which
+        # compare by content, and can then leave one of two equal records with its old time base.
+        ch.position.z.time = copy(tcx); ch.position.z.data = fill(Float64(ts["z"]) + 1e-9 * ic, length(tcx))
         ion = resize!(ch.ion, 1)[1]
         setdata!(ion.t_i, tcx, TI[:, ic], DTI[:, ic], ok)
         setdata!(ion.velocity_tor, tcx, VT[:, ic], DVT[:, ic], ok)
