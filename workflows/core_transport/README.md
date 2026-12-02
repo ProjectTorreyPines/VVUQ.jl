@@ -104,8 +104,21 @@ dy/dln(input). The band is the linear combination of independent inputs,
 
     sigma_y = sqrt( sum_k (dy/dln(theta_k) * sigma_k)^2 ).
 
-`analyze` then reports, per mode and model, the band of the thermal stored energy, the share of each input in it, and
-the deviation from the measurement in sigma (`uq_summary.json`, `uq_slices.csv`, `wth_uq.png`).
+`analyze` then reports, per mode and model, the band of the predicted thermal stored energy, the share of each input in
+it, and the deviation from the measurement in sigma (`uq_summary.json`, `uq_slices.csv`).
+
+The measured profiles are also the starting point and the boundary condition of the flux match, so measurement and
+prediction share inputs and their uncertainties are correlated. The deviation is therefore scored with the sigma of
+the difference between prediction and measurement, in which the shared part cancels, and not with the two bands
+side by side.
+
+Figures of the uncertainty analysis:
+
+| File | Content |
+|------|---------|
+| `wth_uq[_<mode>mode]` | predicted against measured thermal stored energy with 1 sigma error bars on both axes, equality and ±20 % lines. The two error bars of a point are correlated. |
+| `compare_profiles_uq[_<mode>mode]` | top: mean measured and predicted profiles; shaded = typical 1 sigma of one slice from the inputs (rms over the slices), dotted = slice-to-slice spread of the measurement. Bottom: prediction / measurement − 1 with the band of that ratio; where the line leaves the band, the inputs do not explain the difference. The band closes where the profile is not evolved. |
+| `uq_slices/uq_<shot>_<time_ms>.png` | one slice: measured profiles with error bars from the table, every model with its propagated band |
 
 Limits to keep in mind:
 - Each input is one factor for a whole profile: fully correlated along the radius, and independent of the other inputs.
