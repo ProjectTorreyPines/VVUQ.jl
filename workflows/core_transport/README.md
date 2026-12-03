@@ -101,8 +101,11 @@ launchers/run_container.sh lists/mast_100.txt --workdir WORK_MAST --reference re
 | extra acceptance | none | fitted thermal energy within 0.45-1.1 of the EFIT stored energy |
 | assumed, not measured | none | flat Zeff of 1.5 with carbon as the only impurity; pure deuterium beam |
 
-The Yancc-NN surrogates are large files; if the installed NeoclassicalTransport package does not carry them, pass the
-path of the model with `--yanccnn_model`.
+The Yancc-NN surrogates are large files that the NeoclassicalTransport package downloads on first use; the run and uq
+stages do this once before the worker processes start. `--yanccnn_model` takes a model name or the path of a model.
+
+The flux matcher stops after 300 iterations; `--max_iterations` changes the limit. A slice that has not matched by then
+is counted as not flux-matched (next section).
 
 ## Acceptance
 

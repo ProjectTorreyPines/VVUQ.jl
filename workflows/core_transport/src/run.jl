@@ -6,7 +6,7 @@ function start_workers(n)
 end
 
 act_of(cfg::Settings, fidelity, model) = VVUQ.fluxmatch_act(; fidelity, model, neoclassical=cfg.neoclassical, yanccnn_model=cfg.yanccnn_model,
-    rho_transport=rho_transport(cfg), evolve_rotation=cfg.evolve_rotation, lump_ions=cfg.lump_ions)
+    rho_transport=rho_transport(cfg), evolve_rotation=cfg.evolve_rotation, lump_ions=cfg.lump_ions, max_iterations=cfg.max_iterations)
 
 function prepared_files(cfg::Settings, slices)
     isdir(prepared_dir(cfg)) || error("$(prepared_dir(cfg)) not found: run the prepare stage or pass `database`")
