@@ -55,6 +55,12 @@ julia --project=. -e 'using Pkg; Pkg.develop(path="../.."); Pkg.instantiate()'
 julia --project=. run.jl lists/d3d_Lmode_100.txt lists/d3d_Hmode_100.txt --workdir WORK
 ```
 
+This native installation is the supported route. It is also the one to use for testing a model of your own: add your
+checkout to the environment (for example `Pkg.develop(path="/path/to/TurbulentTransport")`) and run as above; the run
+manifest records what was used. As an option, workflows built on FUSE can also run from the published FUSE container,
+which saves the installation and precompilation of FUSE and is a quick way to try a workflow with the released models:
+`workflows/core_transport/launchers/run_container.sh` takes the arguments of `run.jl`.
+
 See the README of the workflow for its options and output.
 
 ## Adding a workflow

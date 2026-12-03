@@ -14,7 +14,7 @@ VVUQ = "a805ef1c-ad79-41bd-a9e3-3983ddbd7ed3"
 [compat]
 ArgParse = "1"
 FUSE = "1.2"
-JSON = "1"
+JSON = "0.21, 1"
 LaTeXStrings = "1"
 Plots = "1"
 VVUQ = "0.2"

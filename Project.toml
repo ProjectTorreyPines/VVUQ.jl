@@ -22,7 +22,7 @@ VVUQFUSEExt = "FUSE"
 [compat]
 FUSE = "1.2"
 ForwardDiff = "0.10, 1"
-JSON = "1"
+JSON = "0.21, 1"
 julia = "1.11"
 
 [extras]

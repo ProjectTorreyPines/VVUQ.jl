@@ -15,7 +15,7 @@ are compared with the measured ones.
 | `run.jl` | command line |
 | `src/` | the stages |
 | `workflow.toml` | lists with checksums, table of input uncertainties |
-| `launchers/` | example batch launcher |
+| `launchers/` | example batch launcher; optional launcher for the FUSE container |
 
 ## Run it
 
@@ -56,6 +56,34 @@ The fetch time is set by the data servers and varies a lot from shot to shot. In
 needs a few minutes before its first shot and about 20 s per shot afterwards; with 60 processes starting together the
 first shot took over half an hour each and the stage 45 min, hence the limit of 30. A MAST slice is prepared in a second
 or two, so that stage stays in one process.
+
+## Container (optional)
+
+The workflow does not need a container: the native installation above is the supported route, and a run is identified
+by its manifest (commit, lists, settings, package versions), whatever it ran in. The container is a shortcut for trying
+the workflow with the released models, without installing and precompiling FUSE. To validate a model of your own, use
+the native installation and add your package checkout to it with `Pkg.develop`; the image's packages are fixed.
+
+`launchers/run_container.sh` runs the workflow in the FUSE container image (`ghcr.io/projecttorreypines/fuse`), which
+carries FUSE, its packages and a compiled system image. It takes the arguments of `run.jl`; on first use it adds VVUQ
+to a copy of the image's environment (once per user and image version).
+
+```bash
+launchers/run_container.sh lists/mast_100.txt --workdir WORK_MAST --reference reference/mast_reference_metrics.csv
+```
+
+- **Versions.** The image fixes the package versions of its FUSE release; a native installation resolves the current
+  ones. Results of the two agree only if the versions in their manifests agree.
+- **Image.** With `podman-hpc` (NERSC) the launcher uses the shared image store of project m3739 if the user can read
+  it, else the user's own store, else it pulls the image from the registry (about 20 GB, once). With `podman` or
+  `docker` the image is pulled by the first run. `FUSE_IMAGE_VERSION` selects the tag (default `v1.2.2`).
+- **Folders.** The checkout, the current folder, the home folder, the work folder and the folders of all paths on the
+  command line are visible in the container under the same names; `VVUQ_CONTAINER_MOUNTS=/a:/b` adds more.
+- **MAST fetch.** A python environment with numpy, xarray, zarr and s3fs is created next to the Julia environment on
+  first use (`VVUQ_CONTAINER_CACHE`, default `~/.cache/vvuq_container`).
+- **DIII-D fetch.** Source the setup of the FDP environment before calling the launcher (`FDP_PROJECT` set, `pixi` on
+  the PATH, valid `fdp login`). The FDP folders are mounted and the exporter runs its python from inside the container.
+- **Batch jobs.** Call the launcher from the job script in place of `julia`; the options are the same.
 
 ## Devices
 
