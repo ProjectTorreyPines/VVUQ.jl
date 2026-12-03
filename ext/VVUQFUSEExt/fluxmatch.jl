@@ -17,6 +17,14 @@ function VVUQ.fluxmatch_act(; fidelity::AbstractString, model::AbstractString, n
     return act
 end
 
+function VVUQ.prefetch_models(act)
+    NT = FUSE.NeoclassicalTransport
+    if act.ActorNeoclassical.model == :yanccnn && isdefined(NT, :load_yanccnn_once)
+        NT.load_yanccnn_once(String(act.ActorNeoclassical.yanccnn_model))
+    end
+    return nothing
+end
+
 case_name(file) = first(split(basename(file), "."))
 
 # A prepared input with one time slice gets FUSE's study preprocessing. One with several slices (MAST: the slice and

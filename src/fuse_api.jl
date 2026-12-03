@@ -25,6 +25,15 @@ Actor parameters of a flux-matching run. Needs FUSE.
 function fluxmatch_act end
 
 """
+    prefetch_models(act)
+
+Load, in the calling process, the model files that the runs with `act` need and that a registry installation fetches
+on first use (the Yancc-NN weights). Called before the tasks go to the worker processes, so that the workers find the
+files in place instead of all downloading the same file at once. Needs FUSE.
+"""
+function prefetch_models end
+
+"""
     FluxMatchJob(mode, outdir, model, act, evolve_densities, inputs, n_ensemble, seed)
 
 A flux-matching task that can be sent to worker processes: `job(file)` runs the prepared input `file`.
