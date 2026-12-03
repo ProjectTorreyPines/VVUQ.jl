@@ -10,6 +10,7 @@ trained model) and is then scored on the same slices as before.
 | Workflow | What is validated | Devices | Status |
 |----------|-------------------|---------|--------|
 | Core transport | flux-matched profiles and thermal stored energy from TGLF-NN and GKNN, with input-uncertainty bands | DIII-D, MAST | working |
+| Whole shot | stationary slices and a time-dependent simulation of a whole discharge, with input-uncertainty bands | DIII-D | working |
 | Pedestal | pedestal height and width from EPED-NN | DIII-D | skeleton |
 
 ## What every workflow has in common

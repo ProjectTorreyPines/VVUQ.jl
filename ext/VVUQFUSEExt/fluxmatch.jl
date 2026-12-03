@@ -22,6 +22,11 @@ function VVUQ.prefetch_models(act)
     if act.ActorNeoclassical.model == :yanccnn && isdefined(NT, :load_yanccnn_once)
         NT.load_yanccnn_once(String(act.ActorNeoclassical.yanccnn_model))
     end
+    TT = FUSE.TurbulentTransport
+    if act.ActorCoreTransport.model == :FINN && isdefined(TT, :load_finn_model_once)
+        name = String(act.ActorFINN.finn_model)
+        TT.load_finn_model_once(endswith(name, ".bson") ? name[begin:end-5] : name)
+    end
     return nothing
 end
 

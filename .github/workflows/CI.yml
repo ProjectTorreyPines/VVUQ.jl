@@ -54,6 +54,7 @@ jobs:
         workflow:
           - core_transport
           - pedestal
+          - whole_shot
     steps:
       - uses: actions/checkout@v4
 

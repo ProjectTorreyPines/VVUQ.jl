@@ -1,0 +1,155 @@
+# Whole-shot validation
+
+Validation of FUSE simulations of a whole discharge against experiment, with uncertainty bands from the input
+uncertainties. A digital twin follows a discharge in time, so its accuracy has to be known through current ramp,
+L-H transition and flat-top, not only on selected time slices. The discharge is simulated in two ways:
+
+- **Series of stationary slices.** A stationary solve (`ActorStationaryPlasma`: flux match of temperatures, density and
+  rotation with TGLF-NN or GKNN, free-boundary equilibrium, sawtooth flattening) on single time slices through the
+  discharge, with the sources of each slice. The pedestal is the measured one (profiles kept outside rho = 0.8) or,
+  as an option, predicted.
+- **Time-dependent simulation.** One simulation of the discharge in time (`ActorDynamicPlasma`: current diffusion,
+  equilibrium, transport, sources and sawteeth evolved in steps of 25 ms) with the pedestal predicted (EPED-NN in
+  H-mode, a fixed pedestal-to-core energy fraction in L-mode) and the times of the confinement transitions taken from
+  the measurement.
+
+Each simulation runs on a FUSE data structure of dual numbers, so every result comes with its derivative with respect
+to each uncertain input, and the 1 sigma band is `sqrt(sum_k (dy/dln(theta_k) * sigma_k)^2)`. Runs with sampled inputs
+check that band where the response is not linear.
+
+## Models
+
+Core transport (`--fidelity`):
+
+| Value | Model | Band |
+|---|---|---|
+| `TGLFNN`, `GKNN` | flux match with the TGLF-NN or the GKNN surrogate | linear (dual numbers) |
+| `FINN` | network that predicts the flux-matched gradients of Te, Ti and the electron density in one pass, without a flux-match iteration; rotation is the measured one | ensemble |
+
+Pedestal (`--pedestal`):
+
+| Value | Model | Band |
+|---|---|---|
+| `none` | measured profiles kept outside rho = 0.8 (stationary slices only) | linear |
+| `dynamic` | EPED-NN in H-mode, fixed pedestal-to-core energy fraction in L-mode, switched at the **measured** times of the L-H and H-L transitions | linear |
+| `fuse29` | the pedestal predictor of the digital twin: a recurrent network that gives the electron density, Te and Ti at rho = 0.85 and the confinement mode from the actuators (beam power and torque, EC power, coil currents, field). No measured transition times: the predictor decides when the plasma is in H-mode | ensemble |
+
+FINN and the fuse29 predictor convert their inputs to floating-point numbers, so they do not run on dual numbers. For
+them the band is the spread of an ensemble of runs with sampled inputs (`--ensemble N`, at least three members), which
+also covers what a derivative cannot: a predicted L-H transition that moves in time with the inputs. `FINN` with
+`fuse29` is the fully predictive and fastest combination.
+
+For a stationary slice the fuse29 predictor is run from the start of the discharge to the time of the slice on the
+actuator histories (`db/<shot>/actuators.json`, written by `prepare`), since its state depends on the history. The
+flows of the five gas valves are not in the export; the fetch stage reads them separately. The prediction depends on
+the actuators only, so it is applied once per slice and the core is solved inside it.
+
+| File | Content |
+|---|---|
+| `lists/d3d_200000.txt` | the listed discharge: DIII-D 200000, stationary slices between 0.6 and 6.6 s. Not in the repository: see "Data" |
+| `workflow.toml` | list with checksum, phases of the discharge, table of input uncertainties |
+| `run.jl` | command line |
+| `src/` | the stages |
+
+## Run it
+
+```bash
+julia --project=. -e 'using Pkg; Pkg.develop(path="../.."); Pkg.instantiate()'
+julia --project=. run.jl d3d_200000 --workdir WORK
+```
+
+From Julia: `include("src/WholeShot.jl"); WholeShot.validate("d3d_200000"; workdir="WORK")`.
+
+Stages (`--stage fetch,prepare,run,analyze`; each one keeps what is already there):
+
+| Stage | What it does | Output in the work folder |
+|---|---|---|
+| `fetch` | one export of the discharge through the Fusion Data Platform (needs `fdp login`) | `h5/` |
+| `prepare` | inputs of the stationary solves: every fourth equilibrium time of the listed range with at least 0.5 MW of deposited beam and EC power and 0.3 MA of current; history of the confinement modes; actuators over the whole discharge | `db/<shot>/` |
+| `run` | the simulations, on Float64 and on dual numbers | `results/<shot>/stationary_<pedestal>_<model>/slice_<ms>.json`, `results/<shot>/time_dependent_<pedestal>_<model>/traces.json` |
+| `analyze` | phase table, figures, movies | `analysis/<shot>/` |
+
+Options (`--help` lists all):
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--mode` | `stationary`, `time_dependent` or both | both |
+| `--fidelity` | `TGLFNN`, `GKNN`, `FINN`, comma-separated | `TGLFNN,GKNN` |
+| `--pedestal` | `none`, `dynamic`, `fuse29`, comma-separated. The time-dependent simulation runs those other than `none` (`dynamic` when there is none) | `none` |
+| `--slices` | subset of the stationary slice times in ms | all |
+| `--t_start`, `--t_end` | window of the time-dependent simulation in s | the whole shot |
+| `--ensemble` | runs with sampled inputs: per time-dependent simulation, and per stationary slice for FINN and fuse29 | 0 |
+| `--algorithm`, `--step_limit` | solver of the flux matcher in the stationary solves, and the largest relative change of a normalized gradient per iteration of the `simple` solver | `simple`, 0.25 |
+| `--max_iterations` | iteration limit of the flux matcher in the stationary solves | 500 |
+| `--n_workers` | worker processes of the run stage | 16 |
+
+The stationary solves are many short tasks (a minute to a few minutes each on Float64, more on dual numbers); a
+time-dependent simulation is one long task per model, and each ensemble member is one more. Run the stages on a compute
+node.
+
+## Phases and metrics
+
+The errors are averaged over phases of the discharge. Their boundaries are not stored: the prepare stage takes them
+from the data of the discharge (the plasma current, and the measured L-H and H-L transitions), with two rules from
+`workflow.toml`:
+
+| Phase | Time |
+|---|---|
+| `current_ramp` | before the current flat-top, which starts where the current first reaches 98 % of its flat-top value |
+| `L_mode` | from the start of the current flat-top to the first L-H transition |
+| `early_H_mode` | the first 0.85 s of the H-mode |
+| `flat_top` | from then to the first back-transition or the end of the current flat-top, whichever is first |
+
+FINN is not trained on current-ramp conditions. Its time-dependent simulation starts at the start of the current
+flat-top, and its stationary solves count from there, so FINN has no `current_ramp` entry.
+
+For every simulation and phase, `analysis/<shot>/phase_metrics.csv` gives the mean relative error of the thermal stored
+energy, the mean 1 sigma from the inputs in percent of the prediction, the mean deviation from the measurement in
+sigma, and a verdict: `inside` the band (deviation up to 1 sigma), `marginal` (up to 2 sigma) or `outside`. A deviation
+outside the band is model error; inside it, the inputs cannot tell prediction and measurement apart.
+
+- **Stationary slices** count when the flux match passes the convergence gate of the core transport workflow on
+  Float64 and on dual numbers, the Jacobian of the flux match is well conditioned and the derivative iteration of the
+  stationary solve converged. FINN has no iteration and every slice counts. Without dual numbers (FINN, fuse29) the
+  band of a slice is the spread of its ensemble.
+- **Time-dependent simulation.** The linear band is used where it is usable over nearly the whole simulation (sigma
+  below half of the stored energy at more than 95 % of the times). Otherwise the spread of the ensemble is used, when
+  one was run with at least three members; otherwise the row has no band.
+
+With `--reference FILE`, the values of a reference run (a `phase_metrics.csv`) are printed under each row.
+
+## Input uncertainties
+
+`[uncertainties]` in `workflow.toml`, 1 sigma as a fraction of the nominal value:
+
+| Input | 1 sigma | What is scaled |
+|---|---|---|
+| Te | 12.5 % | electron temperature: profile, pedestal targets, replayed values |
+| Ti | 20 % | ion temperature, likewise |
+| ne | 12.5 % | electron and thermal ion densities, line-average and pedestal density targets |
+| rot | 10 % (placeholder) | toroidal rotation |
+| Zeff | 10 % (placeholder) | impurity content at fixed electron density |
+| Pnb | 10 % | beam sources and beam power |
+| Pec | 5 % | EC sources and EC power |
+| B0 | 2 % (placeholder) | vacuum field, with it the toroidal flux and q |
+| Ip | 2 % (placeholder) | plasma current at fixed shape |
+
+The measured stored energy carries the same uncertainties: electron and ion parts combined in quadrature with the
+density.
+
+## What is not differentiated
+
+With `--pedestal dynamic` the times of the L-H transitions are prescribed from the measurement and stay plain numbers. Sawtooth timing and
+inversion radius follow the values, not the derivatives. Where the response to an input is not linear over its 1 sigma
+(an irregular L-mode phase, for example), the linear band is not valid and the ensemble is the measure.
+
+## Data
+
+DIII-D lists and reference results are kept in the origin of the Fusion Data Platform and not in this repository.
+`workflow.toml` declares the list with its checksum and, once it is published, its `origin` address. Give it to
+`run.jl` by name, as above: with `VVUQ_LIST_SOURCE=origin` it is downloaded from the origin, otherwise a copy is
+expected at `lists/d3d_200000.txt` (ask the maintainers for one until the origin is filled). A list file of your own
+works as well: one line `D3D <shot> <t_start_ms> all t_start_ms=<ms> t_end_ms=<ms>` per discharge.
+
+The figures and movies in `analysis/` show measured profiles. They belong to the work folder and are not part of this
+repository. The phase metrics of the reference run will be published in the origin with the list.

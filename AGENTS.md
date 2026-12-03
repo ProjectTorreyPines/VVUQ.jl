@@ -42,3 +42,22 @@ To validate a model under development, use the native installation and add the c
   fixed image: keep the manifest with every result, and compare its package versions with those of the reference
   before comparing numbers.
 - The lists are frozen: do not edit them. Their checksums are in `workflow.toml` and are checked by every run.
+
+## How to run `whole_shot`
+
+Same installation step in `workflows/whole_shot`, then:
+
+```bash
+julia --project=. run.jl d3d_200000 --workdir <WORK>
+```
+
+- It simulates one discharge twice: as a series of stationary slices and as one time-dependent simulation. The
+  time-dependent simulation is one long task per model; give the job hours, not minutes, and one node.
+- To check the installation first, run a small piece: `--mode stationary --slices 3040` or
+  `--mode time_dependent --t_start 3.0 --t_end 3.2 --fidelity TGLFNN`.
+- Models: `--fidelity TGLFNN,GKNN,FINN` and `--pedestal none,dynamic,fuse29`. `FINN` and `fuse29` have no linear band:
+  add `--ensemble 30` (at least 3) to get one. `--fidelity FINN --pedestal fuse29` is the fully predictive combination
+  the digital twin runs, with no measured L-H times. The fuse29 files are downloaded on first use; set
+  `FUSE_PEDESTAL_NN_DIR` to a folder that already holds them to skip the download.
+- Report `<WORK>/analysis/<shot>/phase_metrics.csv` with the run manifest. The figures and movies in that folder show
+  measured DIII-D profiles: keep them in the work folder and do not add them to a public repository.

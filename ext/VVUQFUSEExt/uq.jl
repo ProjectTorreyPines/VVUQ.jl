@@ -21,12 +21,20 @@ function scale_leaves!(ids, s; select=(node, field) -> true)
     return ids
 end
 
+# smallest fraction of the nominal impurity content that a scaled Zeff keeps
+const ZEFF_FLOOR = 0.01
+# a Zeff target times `s`, not below what `ZEFF_FLOOR` of the nominal impurity content gives
+scaled_zeff(zeff, s) = max(1.0 + ZEFF_FLOOR * (zeff - 1.0), zeff * s)
+
 """
     scale_zeff!(cp1d, s)
 
 Multiply Zeff by `s` at fixed ion charge density: the impurity densities are scaled by a common profile
 `f(ρ)` and the main-ion density takes up the charge difference. With Zeff = Σ n Z² / Σ n Z over the
-thermal ions, f = 1 + (s - 1) Σ n Z² / Σ_imp n Z (Z - Z_main). For `s = 1` nothing changes.
+thermal ions, f = 1 + (s - 1) Σ n Z² / Σ_imp n Z (Z - Z_main). For `s = 1` nothing changes. A sampled factor
+cannot ask for a negative impurity density: `f` is kept at `ZEFF_FLOOR` or above, so that a trace of the impurities
+stays where the scaled Zeff would fall below that of the main ions alone (the transport models need every density
+positive).
 """
 function scale_zeff!(cp1d, s)
     ions = [ion for ion in cp1d.ion if !ismissing(ion, :density_thermal)]
@@ -34,7 +42,7 @@ function scale_zeff!(cp1d, s)
     Z = [IMAS.avgZ(ion) for ion in ions]
     nZ2 = sum(ion.density_thermal .* Z[k] .^ 2 for (k, ion) in enumerate(ions))
     den = sum(ion.density_thermal .* Z[k] .* (Z[k] .- Z[main]) for (k, ion) in enumerate(ions) if k != main)
-    f = 1.0 .+ (s - 1.0) .* nZ2 ./ den
+    f = max.(ZEFF_FLOOR, 1.0 .+ (s - 1.0) .* nZ2 ./ den)
     dcharge = sum(ion.density_thermal .* Z[k] .* (1.0 .- f) for (k, ion) in enumerate(ions) if k != main)
     for (k, ion) in enumerate(ions)
         if k == main
@@ -90,10 +98,10 @@ function VVUQ.apply_theta!(dd::IMAS.DD, factors::AbstractDict{Symbol})
         end
     end
     if f(:Zeff) !== nothing
-        IMAS.hasdata(ped.zeff, :value) && (ped.zeff.value = ped.zeff.value .* f(:Zeff))
+        IMAS.hasdata(ped.zeff, :value) && (ped.zeff.value = scaled_zeff.(ped.zeff.value, f(:Zeff)))
         for field in (:zeff, :zeff_pedestal)
             node = getproperty(dc, field)
-            IMAS.hasdata(node, :reference) && (node.reference = node.reference .* f(:Zeff))
+            IMAS.hasdata(node, :reference) && (node.reference = scaled_zeff.(node.reference, f(:Zeff)))
         end
     end
     if f(:Te) !== nothing && IMAS.hasdata(ped.t_e, :value)
@@ -176,10 +184,18 @@ function VVUQ.apply_theta!(dd::IMAS.DD, factors::AbstractDict{Symbol})
         for unit in dd.pulse_schedule.nbi.unit
             IMAS.hasdata(unit.power, :reference) && (unit.power.reference = unit.power.reference .* f(:Pnb))
         end
+        # the launched power itself: the pedestal predictors take the injected torque from it
+        for unit in dd.nbi.unit
+            scale_field!(unit.power_launched, :data, f(:Pnb))
+        end
     end
     if f(:Pec) !== nothing
         for beam in dd.pulse_schedule.ec.beam
             IMAS.hasdata(beam.power_launched, :reference) && (beam.power_launched.reference = beam.power_launched.reference .* f(:Pec))
+        end
+        # the launched power itself: the pedestal predictors read it from here, not from the pulse schedule
+        for beam in dd.ec_launchers.beam
+            scale_field!(beam.power_launched, :data, f(:Pec))
         end
     end
     return dd

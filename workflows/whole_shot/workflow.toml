@@ -1,0 +1,31 @@
+name = "whole_shot"
+version = "0.1.0"
+description = "FUSE simulations of a whole discharge, stationary slices and time-dependent, against experiment with input-uncertainty bands"
+stages = ["fetch", "prepare", "run", "analyze"]
+entry = "run.jl"
+
+# Frozen list: one line per discharge. `origin` is the address of the list in the FDP origin (empty until it is
+# published there); `sha256` is checked whenever a list is resolved. DIII-D lists are not in the repository.
+[lists.d3d_200000]
+file = "lists/d3d_200000.txt"
+origin = ""
+sha256 = "4d3014a94098973e06abf44b6d9d10e908c641d8c0964e9bb896a3d2e189b533"
+
+# Phases of the discharge over which the errors are averaged. Their boundaries come from the data of the discharge when
+# the workflow runs (flat-top of the plasma current, measured L-H and H-L transitions); only the rules are set here.
+[phases]
+ip_flat_top_fraction = 0.98        # the current flat-top is where |Ip| is at least this fraction of its flat-top value
+early_H_mode_duration = 0.85       # [s] after the first L-H transition, before the H-mode counts as stationary
+
+# 1 sigma of the uncertain inputs, as fractions of the nominal value. They stand in for measured uncertainties until
+# the data carry them. Te, Ti, ne, Pnb and Pec are estimates; rot, Zeff, B0 and Ip are placeholders.
+[uncertainties]
+Te = 0.125
+Ti = 0.20
+ne = 0.125
+rot = 0.10
+Zeff = 0.10
+Pnb = 0.10
+Pec = 0.05
+B0 = 0.02
+Ip = 0.02

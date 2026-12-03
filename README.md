@@ -16,6 +16,7 @@ trained model) and is then scored on the same slices as before.
 | Folder | What is validated | Devices | Status |
 |--------|-------------------|---------|--------|
 | [`workflows/core_transport`](workflows/core_transport) | flux-matched temperature, density and rotation profiles and thermal stored energy from TGLF-NN and GKNN, with input-uncertainty bands | DIII-D (100 L-mode + 100 H-mode slices), MAST (100 slices) | working |
+| [`workflows/whole_shot`](workflows/whole_shot) | a whole discharge simulated as a series of stationary slices and as one time-dependent simulation: thermal stored energy and profiles through ramp, L-H transition and flat-top, with input-uncertainty bands | DIII-D (one discharge) | working |
 | [`workflows/pedestal`](workflows/pedestal) | pedestal height and width from EPED-NN | DIII-D | skeleton |
 
 Planned: heating and current-drive sources (TORBEAM, RABBIT and the simple beam model against each other), the L-H

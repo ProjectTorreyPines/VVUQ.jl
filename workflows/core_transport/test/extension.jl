@@ -24,6 +24,18 @@
             te = copy(dd.core_profiles.profiles_1d[].electrons.temperature)
             VVUQ.apply_theta!(dd, Dict(:Te => 1.1))
             @test dd.core_profiles.profiles_1d[].electrons.temperature ≈ 1.1 .* te
+            # EC power: the pulse schedule and the launched power are scaled together (synthetic launcher)
+            beam = resize!(dd.ec_launchers.beam, 1)[1]
+            beam.power_launched.time = [0.0, 1.0]
+            beam.power_launched.data = [1e6, 2e6]
+            VVUQ.apply_theta!(dd, Dict(:Pec => 1.2))
+            @test beam.power_launched.data ≈ [1.2e6, 2.4e6]
+            # beam power, likewise
+            unit = resize!(dd.nbi.unit, 1)[1]
+            unit.power_launched.time = [0.0, 1.0]
+            unit.power_launched.data = [1e6, 2e6]
+            VVUQ.apply_theta!(dd, Dict(:Pnb => 1.1))
+            @test unit.power_launched.data ≈ [1.1e6, 2.2e6]
             dual = VVUQ.seeded_dd(dd, [i.name for i in inputs])
             @test !(eltype(dual.core_profiles.profiles_1d[].electrons.temperature) <: Float64)
         end
