@@ -61,7 +61,9 @@ the run manifest.
 | `run` | 9.6 min on 60 processes | 6.6 min on 60 processes | `--n_workers` |
 | `analyze` | 1.4 min | 0.9 min | - |
 
-The fetch time is set by the data servers and varies a lot from shot to shot. In the DIII-D prepare stage a process
+The fetch time is set by the data servers and varies a lot from shot to shot. A DIII-D shot without channels in the first
+charge-exchange analysis (`--CER_ANALYSIS_TYPE`, default `CERAUTO,CERQUICK`) is exported a second time with the next
+one, which doubles its fetch time. In the DIII-D prepare stage a process
 needs a few minutes before its first shot and about 20 s per shot afterwards; with 60 processes starting together the
 first shot took over half an hour each and the stage 45 min, hence the limit of 30. A MAST slice is prepared in a second
 or two, so that stage stays in one process.

@@ -24,6 +24,16 @@ import VVUQ
         @test_throws ErrorException CoreTransport.Settings("JET")
         @test [i.name for i in CoreTransport.inputs_of(mast)] == [:Te, :Ti, :ne, :rot, :Pnb, :Pec, :B0, :Ip]
         @test isfile(CoreTransport.d3d_exporter()) && isfile(CoreTransport.mast_exporter())
+        mktempdir() do dir
+            log = joinpath(dir, "fetch.log")
+            @test CoreTransport.cer_channels(log) === nothing
+            write(log, "Saving ODS\n")
+            @test CoreTransport.cer_channels(log) === nothing
+            write(log, "Saving ODS\nCER channels: 0\n")
+            @test CoreTransport.cer_channels(log) == 0
+            write(log, "CER channels: 43\n")
+            @test CoreTransport.cer_channels(log) == 43
+        end
     end
 
     @testset "command line" begin

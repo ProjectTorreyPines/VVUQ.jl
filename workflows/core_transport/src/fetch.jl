@@ -15,22 +15,45 @@ function failure_text(log)
     return "FAILED " * (isempty(lines) ? "see $log" : first(last(lines), 300))
 end
 
-function fetch_d3d_shot(shot, cfg::Settings)
-    cer = cfg.CER_analysis_types[1]
-    out = joinpath(rawdir(cfg), h5name(cfg, shot, cer))
-    isfile(out) && return set_status(cfg, "fetch", shot, "ok (already there)")
-    python = split(get(ENV, "VVUQ_FDP_PYTHON", get(ENV, "FUSE_VVUQ_FDP_PYTHON", "fdp run python -I")))
-    partial = replace(out, r"\.h5$" => ".partial.h5")   # OMAS picks the format from the extension
-    cmd = `timeout $(cfg.fetch_timeout) $python $(d3d_exporter()) $partial $shot
-           --EFIT_TREE $(cfg.EFIT_tree) --PROFILES_TREE $(cfg.PROFILES_tree) --CER_ANALYSIS_TYPE $cer`
-    t0 = time()
-    ok, log = run_logged(cfg, cmd, shot)
-    if ok && isfile(partial)
-        mv(partial, out; force=true)
-        return set_status(cfg, "fetch", shot, @sprintf("ok %.0f s %.0f MB", time() - t0, filesize(out) / 1e6))
+# number of charge-exchange channels the exporter reported in its log (`nothing`: not reported)
+function cer_channels(log)
+    isfile(log) || return nothing
+    m = nothing
+    for l in eachline(log)
+        r = match(r"^CER channels: (\d+)", l)
+        r === nothing || (m = parse(Int, r[1]))
     end
-    rm(partial; force=true)
-    return set_status(cfg, "fetch", shot, failure_text(log))
+    return m
+end
+
+# One export per discharge with the first charge-exchange analysis of `CER_analysis_types`; when that one has no
+# channels, the next analysis is exported as well, since `prepare` falls back on it.
+function fetch_d3d_shot(shot, cfg::Settings)
+    python = split(get(ENV, "VVUQ_FDP_PYTHON", get(ENV, "FUSE_VVUQ_FDP_PYTHON", "fdp run python -I")))
+    notes = String[]
+    for (k, cer) in enumerate(cfg.CER_analysis_types)
+        out = joinpath(rawdir(cfg), h5name(cfg, shot, cer))
+        id = k == 1 ? "$shot" : "$(shot)_$cer"
+        log = joinpath(workdir(cfg), "logs", "fetch_$(id).log")
+        if isfile(out)
+            push!(notes, "ok (already there)")
+        else
+            partial = replace(out, r"\.h5$" => ".partial.h5")   # OMAS picks the format from the extension
+            cmd = `timeout $(cfg.fetch_timeout) $python $(d3d_exporter()) $partial $shot
+                   --EFIT_TREE $(cfg.EFIT_tree) --PROFILES_TREE $(cfg.PROFILES_tree) --CER_ANALYSIS_TYPE $cer`
+            t0 = time()
+            ok, _ = run_logged(cfg, cmd, id)
+            if !(ok && isfile(partial))
+                rm(partial; force=true)
+                return set_status(cfg, "fetch", shot, join([notes; failure_text(log)], "; "))
+            end
+            mv(partial, out; force=true)
+            push!(notes, @sprintf("ok %.0f s %.0f MB", time() - t0, filesize(out) / 1e6))
+        end
+        cer_channels(log) == 0 || break
+        notes[end] *= " [$cer: no charge-exchange channels]"
+    end
+    return set_status(cfg, "fetch", shot, join(notes, "; "))
 end
 
 function fetch_mast_slice(s::Slice, cfg::Settings)

@@ -133,6 +133,11 @@ def main():
     a = p.parse_args()
     fuse_export(a.out, "d3d", a.shot, a.EFIT_TREE, a.PROFILES_TREE, a.EFIT_RUN_ID, a.PROFILES_RUN_ID,
                 CER_analysis_type=a.CER_ANALYSIS_TYPE, pull_gslite_min=a.PULL_GSLITE_MIN)
+    # reported for the fetch stage: without channels it fetches the next charge-exchange analysis as well
+    import h5py
+    with h5py.File(a.out, "r") as f:
+        channels = f.get("charge_exchange/channel")
+        print(f"CER channels: {0 if channels is None else len(channels)}", flush=True)
 
 
 if __name__ == "__main__":
