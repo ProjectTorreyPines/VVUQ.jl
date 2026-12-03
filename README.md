@@ -38,7 +38,8 @@ power threshold, equilibrium solvers.
 - **`workflow.toml`.** Name, version, stages, the lists with their checksums and their address in the FDP origin, and
   the table of input uncertainties.
 - **Frozen lists.** One slice per line, `device shot time_ms [mode [extra ...]]`. The copy in the repository is used
-  by default; with `VVUQ_LIST_SOURCE=origin` a list is downloaded from the FDP origin. The checksum in `workflow.toml`
+  by default; with `VVUQ_LIST_SOURCE=origin` a list is downloaded from the FDP origin. Lists and reference results with
+  restricted data (the DIII-D ones) are kept in the origin only and are not in the repository. The checksum in `workflow.toml`
   is checked in both cases.
 - **Run manifest.** Every run writes `manifests/run_manifest_<time>.json` into its work folder: workflow and repository
   commit, lists with checksums, settings, package versions, and the result files with checksums. `provenance/record_cmf.py`
@@ -52,7 +53,7 @@ Each workflow folder is a Julia project that depends on `VVUQ` and on what the w
 ```bash
 cd workflows/core_transport
 julia --project=. -e 'using Pkg; Pkg.develop(path="../.."); Pkg.instantiate()'
-julia --project=. run.jl lists/d3d_Lmode_100.txt lists/d3d_Hmode_100.txt --workdir WORK
+julia --project=. run.jl lists/mast_100.txt --workdir WORK
 ```
 
 This native installation is the supported route. It is also the one to use for testing a model of your own: add your

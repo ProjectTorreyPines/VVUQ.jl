@@ -9,3 +9,6 @@ docs/build/
 .DS_Store
 docs/src/workflows/
 docs/src/provenance.md
+# DIII-D lists and reference results: restricted data, kept in the FDP origin (local copies are not committed)
+workflows/*/lists/d3d_*
+workflows/*/reference/d3d_*

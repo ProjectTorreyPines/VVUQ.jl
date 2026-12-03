@@ -32,6 +32,10 @@ To validate a model under development, use the native installation and add the c
   is valid. Do not start a login from a batch job. MAST data are public and need no credentials.
 - Run the stages on a compute node (batch or interactive allocation), not on a login node. The fetch stage is the
   slowest; `--n_fetch` sets how many shots are fetched at a time.
+- The DIII-D lists and the DIII-D reference file are not in the repository (restricted data). Give them by name
+  (`d3d_Lmode_100 d3d_Hmode_100 --reference d3d_reference_metrics`): they come from the FDP origin with
+  `VVUQ_LIST_SOURCE=origin`, or from copies in `lists/` and `reference/` of the workflow folder. Never add them, or any
+  measured value, stored energy or confinement-mode label of a DIII-D shot, to the repository.
 - Pass `--reference reference/<device>_reference_metrics.csv` to get the comparison with the reference runs, and report
   the tables in `<WORK>/analysis/<setup>/` together with the run manifest in `<WORK>/manifests/`.
 - Reproducibility rests on the run manifest (repository commit, list checksums, settings, package versions), not on a

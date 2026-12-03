@@ -9,20 +9,29 @@ are compared with the measured ones.
 
 | Path | Content |
 |------|---------|
-| `lists/d3d_Lmode_100.txt`, `lists/d3d_Hmode_100.txt` | 100 L-mode and 100 H-mode DIII-D time slices, one per shot |
+| `lists/d3d_Lmode_100.txt`, `lists/d3d_Hmode_100.txt` | 100 L-mode and 100 H-mode DIII-D time slices, one per shot. Not in the repository: see "DIII-D lists and reference results" |
 | `lists/mast_100.txt` | 100 MAST time slices, one per shot, with the beam energies |
-| `reference/*.csv` | per-slice errors of the reference runs on the listed slices |
+| `reference/*.csv` | per-slice errors of the reference runs on the listed slices (the DIII-D file is not in the repository) |
 | `run.jl` | command line |
 | `src/` | the stages |
-| `workflow.toml` | lists with checksums, table of input uncertainties |
+| `workflow.toml` | lists and reference files with checksums and origin addresses, table of input uncertainties |
 | `launchers/` | example batch launcher; optional launcher for the FUSE container |
 
 ## Run it
 
 ```bash
-julia --project=. run.jl lists/d3d_Lmode_100.txt lists/d3d_Hmode_100.txt --workdir WORK_D3D --reference reference/d3d_reference_metrics.csv
+julia --project=. run.jl d3d_Lmode_100 d3d_Hmode_100 --workdir WORK_D3D --reference d3d_reference_metrics
 julia --project=. run.jl lists/mast_100.txt --workdir WORK_MAST --reference reference/mast_reference_metrics.csv
 ```
+
+### DIII-D lists and reference results
+
+The DIII-D lists and the DIII-D reference file hold data with restricted access (the confinement mode of each slice
+and measured stored energies), so they are kept in the origin of the Fusion Data Platform and not in this repository.
+`workflow.toml` declares them with their checksum and, once they are published, their `origin` address. Give them to
+`run.jl` by name, as above: with `VVUQ_LIST_SOURCE=origin` they are downloaded from the origin, otherwise copies are
+expected at `lists/` and `reference/` of this folder (git ignores them there). The checksum is verified in both cases. The MAST list and reference file are public
+and are part of the repository.
 
 One run handles one device. From Julia: `include("src/CoreTransport.jl"); CoreTransport.validate(lists; workdir="WORK")`.
 

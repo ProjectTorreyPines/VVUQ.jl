@@ -5,7 +5,10 @@ Run the workflow on one or more list files of one device; the keywords are those
 runs only when it is named. With `database` set, fetch and prepare are skipped. Returns the settings.
 """
 function validate(lists; stages=["fetch", "prepare", "run", "analyze"], kw...)
-    lists = lists isa AbstractString ? [lists] : collect(lists)
+    wf = VVUQ.load_workflow(WORKFLOW_DIR)
+    # names or files; lists declared in workflow.toml are found (repository copy or FDP origin) and checked there
+    lists = [VVUQ.resolve_declared(wf, "lists", l) for l in (lists isa AbstractString ? [lists] : collect(lists))]
+    haskey(kw, :reference) && !isempty(kw[:reference]) && (kw = merge(values(kw), (; reference=VVUQ.resolve_declared(wf, "reference", kw[:reference]))))
     slices = VVUQ.read_lists(lists)
     cfg = Settings(VVUQ.single_device(slices); kw...)
     stages = VVUQ.select_stages(stages, STAGES)

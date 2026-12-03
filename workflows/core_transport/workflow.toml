@@ -5,7 +5,8 @@ stages = ["fetch", "prepare", "run", "uq", "analyze"]
 entry = "run.jl"
 
 # Frozen slice lists. `origin` is the address of the list in the FDP origin (empty until it is published there);
-# `sha256` is checked whenever a list is resolved.
+# `sha256` is checked whenever a list is resolved. The DIII-D lists carry data with restricted access (the confinement
+# mode of each slice): they are not in the repository and come from the origin, or from a copy placed at `file`.
 [lists.d3d_Lmode_100]
 file = "lists/d3d_Lmode_100.txt"
 origin = ""
@@ -20,6 +21,18 @@ sha256 = "e201834d725cc502bb49c7135c9f59f42d190a6d73c04f644b16562304e33713"
 file = "lists/mast_100.txt"
 origin = ""
 sha256 = "39cc421c744dc6c1a4c54c656e2ec65a44bc4ca12c1b2c7fc6b43ac0b0ca9185"
+
+# Reference results of the lists, resolved and checked like the lists. The DIII-D file holds measured stored energies
+# and is not in the repository either.
+[reference.d3d_reference_metrics]
+file = "reference/d3d_reference_metrics.csv"
+origin = ""
+sha256 = "8bfb815648c5079b9ee683fb27e16e7018ffa3bf3e24cdfe2af39f6ab408bd76"
+
+[reference.mast_reference_metrics]
+file = "reference/mast_reference_metrics.csv"
+origin = ""
+sha256 = "0727f1907b134b9459ea0b89bc7a228b0134fc00a8de7c9212488499167d4633"
 
 # 1 sigma of the uncertain inputs of the uq stage, as fractions of the nominal value. They stand in for measured
 # uncertainties until the data carry them.

@@ -9,6 +9,8 @@ VVUQ.extra_value
 VVUQ.single_device
 load_workflow
 resolve_list
+resolve_reference
+VVUQ.resolve_declared
 VVUQ.sha256_file
 ```
 

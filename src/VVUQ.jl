@@ -31,6 +31,6 @@ include("fuse_api.jl")
 export Slice, read_lists, converged
 export mean_relative_error, ratio_statistics, median_absolute_relative_error, fraction_within
 export UncertainInput, uncertain_inputs, linear_sigma, variance_shares, deviation_in_sigma
-export load_workflow, resolve_list, write_manifest
+export load_workflow, resolve_list, resolve_reference, resolve_declared, write_manifest
 
 end

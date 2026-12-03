@@ -30,12 +30,34 @@ const CORE_TRANSPORT = joinpath(pkgdir(VVUQ), "workflows", "core_transport")
     @testset "workflow lists" begin
         wf = load_workflow(CORE_TRANSPORT)
         @test wf["name"] == "core_transport"
+        # the DIII-D lists are not in the repository (restricted data): checked where a copy is present
         for (name, device, mode) in (("d3d_Lmode_100", "D3D", "L"), ("d3d_Hmode_100", "D3D", "H"), ("mast_100", "MAST", "all"))
+            if !isfile(joinpath(wf["dir"], wf["lists"][name]["file"]))
+                @test device == "D3D"
+                @test occursin("not part of the repository", try resolve_list(wf, name) catch e; sprint(showerror, e) end)
+                continue
+            end
             slices = read_lists(resolve_list(wf, name))      # also verifies the checksum
             @test length(slices) == 100
             @test length(unique(s.shot for s in slices)) == 100
             @test all(s.device == device && s.mode == mode for s in slices)
         end
+        @test isfile(resolve_reference(wf, "mast_reference_metrics"))
+        # command-line arguments: a declared name, a declared file name, or any existing file
+        mast = resolve_list(wf, "mast_100")
+        @test VVUQ.resolve_declared(wf, "lists", "mast_100") == mast
+        @test VVUQ.resolve_declared(wf, "lists", "lists/mast_100.txt") == mast
+        @test VVUQ.resolve_declared(wf, "reference", "mast_reference_metrics.csv") == resolve_reference(wf, "mast_reference_metrics")
+        mktempdir() do dir
+            other = joinpath(dir, "my_list.txt")
+            write(other, "D3D 1 2 all\n")
+            @test VVUQ.resolve_declared(wf, "lists", other) == other
+            changed = joinpath(dir, "mast_100.txt")                      # a declared name with other content
+            write(changed, "MAST 1 2 all\n")
+            @test_throws ErrorException VVUQ.resolve_declared(wf, "lists", changed)
+            @test_throws ErrorException VVUQ.resolve_declared(wf, "lists", joinpath(dir, "nope.txt"))
+        end
+        @test_throws ErrorException resolve_reference(wf, "nope")
         @test_throws ErrorException resolve_list(wf, "nope")
         bad = deepcopy(wf)
         bad["lists"]["mast_100"]["sha256"] = "0"^64

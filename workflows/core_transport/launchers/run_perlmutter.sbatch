@@ -16,5 +16,7 @@ if [ -n "${FDP_SETUP:-}" ]; then
     export VVUQ_FDP_PYTHON="pixi run --manifest-path $FDP_PROJECT/pixi.toml -e omas fdp run python -I"
 fi
 
-julia --threads=8 "$here/run.jl" "$here/lists/d3d_Lmode_100.txt" "$here/lists/d3d_Hmode_100.txt" \
-    --workdir "$WORK" --reference "$here/reference/d3d_reference_metrics.csv" --n_fetch 24 --n_workers 64 "$@"
+# The DIII-D lists and reference file are not in the repository: with VVUQ_LIST_SOURCE=origin they are downloaded from
+# the FDP origin, otherwise copies are expected in lists/ and reference/ of the workflow folder.
+julia --threads=8 "$here/run.jl" d3d_Lmode_100 d3d_Hmode_100 \
+    --workdir "$WORK" --reference d3d_reference_metrics --n_fetch 24 --n_workers 64 "$@"

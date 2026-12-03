@@ -4,7 +4,8 @@ Two things make a validation result traceable: the lists it was scored on, and a
 
 ## Lists in the FDP origin
 
-The frozen lists live in the repository (`workflows/<name>/lists/`) and are to be published in the origin of the Fusion
+Lists and reference results with restricted data (DIII-D) are kept in the origin of the Fusion Data Platform only;
+public ones (MAST) are also in the repository. The frozen lists live in `workflows/<name>/lists/` and are to be published in the origin of the Fusion
 Data Platform. `workflow.toml` holds, for every list, the file, its SHA-256 checksum and its `origin` address.
 
 - `push_lists.sh WORKFLOW ORIGIN_PREFIX` uploads the lists of a workflow (`DRY_RUN=1` only prints what it would do).
