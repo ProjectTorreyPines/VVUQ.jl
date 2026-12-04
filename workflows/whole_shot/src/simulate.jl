@@ -435,7 +435,7 @@ function time_dependent(cfg::Settings, shot::Integer, fidelity::AbstractString, 
         res["simulated_modes"] = pedestal == "fuse29" ? [[t, m] for (t, m) in simulated_modes(ddf, t_start)] : nothing
         if pedestal == "fuse29"
             h = FUSE.pedestal_nn_history(ddf)
-            h === nothing || (res["fuse29"] = Dict("time" => h["time"], "is_h_mode" => h["is_h_mode"], "predictions" => h["predictions"]))
+            h === nothing || (res["fuse29"] = Dict("time" => h["time"], "is_h_mode" => h["is_h_mode"], "predictions" => h["predictions"], "inputs" => h["inputs"]))
         end
         res["experiment"] = Dict(k => values_of(v) for (k, v) in traces(dd_exp, times; q_from_equilibrium=true))
         res["profiles_float64"] = td_profiles(ddf, some(times), length(names))
