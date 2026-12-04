@@ -34,22 +34,13 @@ phase_rules() = get(VVUQ.load_workflow(WORKFLOW_DIR), "phases", Dict())
 const TORR_L_PER_S = 0.133322368      # [Pa m^3/s]
 
 # measured flows of the valves GASA..GASE (file of the fetch stage, Torr L/s) as `gas_injection.valve[].flow_rate` and as
-# the scheduled flows `pulse_schedule.density_control.valve[].flow_rate.reference`. The pedestal predictor reads the
-# scheduled ones: a time-dependent simulation trims every other time series of `dd` to its start time, which would hold
-# each flow at its start value. The section has one time base for all its references, and the predictor is sensitive to
-# the gas of a short puff, so the section moves to the samples of the gas (between its first and last time) and its
-# other references follow by linear interpolation.
+# the scheduled flows `pulse_schedule.density_control.valve[].flow_rate.reference`, on the time base of that section.
+# The pedestal predictor reads the scheduled ones: a time-dependent simulation trims every other time series of `dd`
+# to its start time, which would hold each flow at its start value.
 function gas_valves!(dd, gas)
     time = Float64.(gas["time"])
     dc = dd.pulse_schedule.density_control
-    if ismissing(dc, :time) || isempty(dc.time)
-        dc.time = time
-    elseif dc.time != time
-        old = dc.time
-        new = vcat(old[1], filter(t -> old[1] < t < old[end], time), old[end])
-        retime!(dc, old, new)
-        dc.time = new
-    end
+    (ismissing(dc, :time) || isempty(dc.time)) && (dc.time = time)
     for name in sort!([k for k in keys(gas) if startswith(k, "GAS")])
         flow = Float64.(gas[name]) .* TORR_L_PER_S
         valve = named_valve!(dd.gas_injection.valve, name)
@@ -58,22 +49,6 @@ function gas_valves!(dd, gas)
         named_valve!(dc.valve, name).flow_rate.reference = IMAS.interp1d(time, flow, :linear).(dc.time)
     end
     return dd
-end
-
-# every series of `ids` on the times `old` (all but `time` itself) onto the times `new`: linear, integers by the last value
-function retime!(ids, old, new)
-    for field in keys(ids)
-        field === :time && continue
-        if fieldtype(typeof(ids), field) <: Union{IMAS.IDS,IMAS.IDSvector}
-            sub = getproperty(ids, field)
-            sub isa IMAS.IDSvector ? foreach(x -> retime!(x, old, new), sub) : retime!(sub, old, new)
-        elseif !ismissing(ids, field)
-            v = getproperty(ids, field)
-            (v isa AbstractVector{<:Real} && length(v) == length(old)) || continue
-            setproperty!(ids, field, eltype(v) <: Integer ? v[clamp.(searchsortedlast.(Ref(old), new), 1, length(old))] : IMAS.interp1d(old, v, :linear).(new))
-        end
-    end
-    return ids
 end
 
 function named_valve!(valves, name)
