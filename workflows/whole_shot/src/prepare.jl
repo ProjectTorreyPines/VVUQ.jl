@@ -11,13 +11,7 @@ function load_shot(cfg::Settings, shot; pedestal="dynamic")
     dd = IMAS.dd()
     FUSE.init!(dd, ini, act)
     act.ActorNeutralFueling.τp_over_τe = 0.25
-    if isfile(gas_file(cfg, shot))
-        gas = JSON.parsefile(gas_file(cfg, shot))
-        gas_valves!(dd, gas)
-        # also in the replay data: a time-dependent simulation trims the valves of `dd` to its start time, and the
-        # pedestal predictor then reads the measured flows from the replay data
-        ismissing(act.ActorReplay, :replay_dd) || gas_valves!(act.ActorReplay.replay_dd, gas)
-    end
+    isfile(gas_file(cfg, shot)) && gas_valves!(dd, JSON.parsefile(gas_file(cfg, shot)))
     return dd, ini, act
 end
 
@@ -39,17 +33,53 @@ phase_rules() = get(VVUQ.load_workflow(WORKFLOW_DIR), "phases", Dict())
 
 const TORR_L_PER_S = 0.133322368      # [Pa m^3/s]
 
-# measured flows of the valves GASA..GASE (file of the fetch stage, Torr L/s) as `gas_injection.valve[].flow_rate`
+# measured flows of the valves GASA..GASE (file of the fetch stage, Torr L/s) as `gas_injection.valve[].flow_rate` and as
+# the scheduled flows `pulse_schedule.density_control.valve[].flow_rate.reference`. The pedestal predictor reads the
+# scheduled ones: a time-dependent simulation trims every other time series of `dd` to its start time, which would hold
+# each flow at its start value. The section has one time base for all its references, and the predictor is sensitive to
+# the gas of a short puff, so the section moves to the samples of the gas (between its first and last time) and its
+# other references follow by linear interpolation.
 function gas_valves!(dd, gas)
+    time = Float64.(gas["time"])
+    dc = dd.pulse_schedule.density_control
+    if ismissing(dc, :time) || isempty(dc.time)
+        dc.time = time
+    elseif dc.time != time
+        old = dc.time
+        new = vcat(old[1], filter(t -> old[1] < t < old[end], time), old[end])
+        retime!(dc, old, new)
+        dc.time = new
+    end
     for name in sort!([k for k in keys(gas) if startswith(k, "GAS")])
-        k = findfirst(v -> !ismissing(v, :name) && v.name == name, dd.gas_injection.valve)
-        k === nothing && (resize!(dd.gas_injection.valve, length(dd.gas_injection.valve) + 1); k = length(dd.gas_injection.valve))
-        valve = dd.gas_injection.valve[k]
-        valve.name = name
-        valve.flow_rate.time = Float64.(gas["time"])
-        valve.flow_rate.data = Float64.(gas[name]) .* TORR_L_PER_S
+        flow = Float64.(gas[name]) .* TORR_L_PER_S
+        valve = named_valve!(dd.gas_injection.valve, name)
+        valve.flow_rate.time = time
+        valve.flow_rate.data = flow
+        named_valve!(dc.valve, name).flow_rate.reference = IMAS.interp1d(time, flow, :linear).(dc.time)
     end
     return dd
+end
+
+# every series of `ids` on the times `old` (all but `time` itself) onto the times `new`: linear, integers by the last value
+function retime!(ids, old, new)
+    for field in keys(ids)
+        field === :time && continue
+        if fieldtype(typeof(ids), field) <: Union{IMAS.IDS,IMAS.IDSvector}
+            sub = getproperty(ids, field)
+            sub isa IMAS.IDSvector ? foreach(x -> retime!(x, old, new), sub) : retime!(sub, old, new)
+        elseif !ismissing(ids, field)
+            v = getproperty(ids, field)
+            (v isa AbstractVector{<:Real} && length(v) == length(old)) || continue
+            setproperty!(ids, field, eltype(v) <: Integer ? v[clamp.(searchsortedlast.(Ref(old), new), 1, length(old))] : IMAS.interp1d(old, v, :linear).(new))
+        end
+    end
+    return ids
+end
+
+function named_valve!(valves, name)
+    k = findfirst(v -> !ismissing(v, :name) && v.name == name, valves)
+    k === nothing && (resize!(valves, length(valves) + 1); k = length(valves); valves[k].name = name)
+    return valves[k]
 end
 
 const SLICE_IDS = (:equilibrium, :core_profiles, :core_sources, :summary, :pulse_schedule, :nbi, :ec_launchers, :wall, :pf_active, :pf_passive)

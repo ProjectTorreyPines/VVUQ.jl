@@ -104,6 +104,18 @@ import JSON
         @test dd.gas_injection.valve[1].flow_rate.data ≈ [0.0, 10.0 * WholeShot.TORR_L_PER_S]
         WholeShot.gas_valves!(dd, Dict("time" => [0.0, 1.0], "GASA" => [2.0, 2.0]))
         @test length(dd.gas_injection.valve) == 2
+        dc = dd.pulse_schedule.density_control
+        @test dc.time == [0.0, 1.0] && [v.name for v in dc.valve] == ["GASA", "GASB"]
+        @test dc.valve[1].flow_rate.reference ≈ fill(2.0 * WholeShot.TORR_L_PER_S, 2)
+        # a section with its own times moves to the samples of the gas; its other references follow
+        dd = WholeShot.IMAS.dd()
+        dc = dd.pulse_schedule.density_control
+        dc.time = [0.2, 0.6, 1.0]
+        dc.zeff.reference = [1.0, 3.0, 2.0]
+        WholeShot.gas_valves!(dd, Dict("time" => collect(0.0:0.1:1.2), "GASA" => [0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0.0]))
+        @test dc.time ≈ collect(0.2:0.1:1.0)
+        @test dc.zeff.reference ≈ [1.0, 1.5, 2.0, 2.5, 3.0, 2.75, 2.5, 2.25, 2.0]
+        @test dc.valve[1].flow_rate.reference ≈ [0, 8, 0, 0, 0, 0, 0, 0, 0.0] .* WholeShot.TORR_L_PER_S
     end
     @testset "stationary series without dual numbers" begin
         mktempdir() do dir
