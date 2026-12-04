@@ -11,7 +11,13 @@ function load_shot(cfg::Settings, shot; pedestal="dynamic")
     dd = IMAS.dd()
     FUSE.init!(dd, ini, act)
     act.ActorNeutralFueling.τp_over_τe = 0.25
-    isfile(gas_file(cfg, shot)) && gas_valves!(dd, JSON.parsefile(gas_file(cfg, shot)))
+    if isfile(gas_file(cfg, shot))
+        gas = JSON.parsefile(gas_file(cfg, shot))
+        gas_valves!(dd, gas)
+        # also in the replay data: a time-dependent simulation trims the valves of `dd` to its start time, and the
+        # pedestal predictor then reads the measured flows from the replay data
+        ismissing(act.ActorReplay, :replay_dd) || gas_valves!(act.ActorReplay.replay_dd, gas)
+    end
     return dd, ini, act
 end
 
