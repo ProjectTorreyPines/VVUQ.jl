@@ -33,6 +33,9 @@ import JSON
         @test WholeShot.time_dependent_pedestals(WholeShot.Settings(; pedestals=["none", "fuse29"])) == ["fuse29"]
         @test endswith(WholeShot.stationary_dir(cfg, 1, "none", "GKNN"), joinpath("results", "1", "stationary_none_gknn"))
         @test_throws ErrorException WholeShot.check(WholeShot.Settings(; modes=["steady"]))
+        @test_throws ErrorException WholeShot.check(WholeShot.Settings(; finn_relax=0.0))
+        @test WholeShot.check(WholeShot.Settings(; finn_relax=0.5)).finn_relax == 0.5
+        @test WholeShot.Settings().finn_relax == 0.7
         @test WholeShot.after_ramp_only("FINN") && !WholeShot.after_ramp_only("TGLFNN")
     end
     @testset "phases" begin

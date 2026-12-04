@@ -42,6 +42,8 @@ end
 
 # core transport: a flux match with an ActorTGLF model, or FINN, which predicts the flux-matched gradients of Te, Ti and
 # the electron density in one pass (rotation is not predicted: `rotation` says where it comes from)
+finn_has_relax(act) = :relax in fieldnames(typeof(act.ActorFINN))
+
 function core_transport!(act, cfg::Settings, fidelity::AbstractString, rho_transport; rotation::Symbol)
     if fidelity == "FINN"
         act.ActorCoreTransport.model = :FINN
@@ -49,6 +51,7 @@ function core_transport!(act, cfg::Settings, fidelity::AbstractString, rho_trans
         act.ActorFINN.rho_transport = rho_transport
         act.ActorFINN.evolve_rotation = rotation
         act.ActorFINN.warn_nn_train_bounds = false
+        finn_has_relax(act) && (act.ActorFINN.relax = 1.0)      # relaxed only in the time-dependent simulation
         act.ActorFluxMatcher.rho_transport = rho_transport      # the pedestal actor takes its matching radius from here
     else
         act.ActorTGLF.model = Symbol(fidelity)
@@ -297,6 +300,13 @@ function time_dependent_act!(act, ini, lh, cfg::Settings, fidelity::AbstractStri
     act.ActorSawteethSource.flat_factor = 1.0
     act.ActorSawteethSource.period = 0.25
     core_transport!(act, cfg, fidelity, 0.1:0.025:0.85; rotation=:replay)
+    if fidelity == "FINN"
+        if finn_has_relax(act)
+            act.ActorFINN.relax = cfg.finn_relax
+        elseif cfg.finn_relax < 1.0
+            @warn "this FUSE has no `relax` option in ActorFINN: the time-dependent FINN run is not relaxed (finn_relax = $(cfg.finn_relax) ignored)" maxlog = 1
+        end
+    end
     t_start = max(cfg.t_start === nothing ? ini.time.simulation_start : cfg.t_start, earliest_start)
     t_end = cfg.t_end === nothing ? ini.general.dd.equilibrium.time[end] : cfg.t_end
     act.ActorDynamicPlasma.Nt = Int(ceil((t_end - t_start) / cfg.dt))

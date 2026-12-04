@@ -82,6 +82,10 @@ function parse_commandline(args)
         help = "iteration limit of the flux matcher in the stationary solves"
         arg_type = Int
         default = 500
+        "--finn_relax"
+        help = "time-dependent simulation with FINN: relaxation of the predicted gradients towards the present ones (1.0 = none)"
+        arg_type = Float64
+        default = 0.7
         "--n_workers"
         help = "worker processes of the run stage"
         arg_type = Int
@@ -109,6 +113,6 @@ function main(args=ARGS)
     csv(x) = String.(split(x, ","; keepempty=false))
     return validate(a["lists"]; stages=csv(a["stage"]), workdir=a["workdir"], modes=csv(a["mode"]), fidelities=csv(a["fidelity"]), model=a["model"],
         pedestals=csv(a["pedestal"]), slices_ms=parse.(Int, csv(a["slices"])), t_start=a["t_start"], t_end=a["t_end"], ensemble=a["ensemble"],
-        algorithm=a["algorithm"], step_limit=a["step_limit"], max_iterations=a["max_iterations"], n_workers=a["n_workers"], EFIT_tree=a["EFIT_TREE"], PROFILES_tree=a["PROFILES_TREE"],
+        algorithm=a["algorithm"], step_limit=a["step_limit"], max_iterations=a["max_iterations"], finn_relax=a["finn_relax"], n_workers=a["n_workers"], EFIT_tree=a["EFIT_TREE"], PROFILES_tree=a["PROFILES_TREE"],
         CER_analysis_type=a["CER_ANALYSIS_TYPE"], reference=a["reference"])
 end

@@ -80,6 +80,7 @@ Options (`--help` lists all):
 | `--t_start`, `--t_end` | window of the time-dependent simulation in s | the whole shot |
 | `--ensemble` | runs with sampled inputs: per time-dependent simulation, and per stationary slice for FINN and fuse29 | 0 |
 | `--algorithm`, `--step_limit` | solver of the flux matcher in the stationary solves, and the largest relative change of a normalized gradient per iteration of the `simple` solver | `simple`, 0.25 |
+| `--finn_relax` | time-dependent simulation with FINN: relaxation of the predicted gradients towards the present ones, against a step-to-step alternation of the profiles; 1.0 = none. Ignored with a warning by a FUSE whose `ActorFINN` has no `relax` option | 0.7 |
 | `--max_iterations` | iteration limit of the flux matcher in the stationary solves | 500 |
 | `--n_workers` | worker processes of the run stage | 16 |
 

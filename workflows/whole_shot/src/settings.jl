@@ -17,6 +17,9 @@ Options of a whole-shot validation run.
     at least `paux_min` [W] of deposited beam and EC power and `ip_min` [A] of plasma current
   - `slices_ms`: subset of the prepared slice times (empty = all)
   - `dt`: time step [s] of the time-dependent simulation; `t_start`, `t_end`: its window [s] (default: the whole shot)
+  - `finn_relax`: relaxation of the gradients that FINN predicts towards the present ones in the time-dependent
+    simulation (1.0 = none), against a step-to-step alternation of the profiles; ignored with a
+    warning by a FUSE whose `ActorFINN` has no `relax` option. The stationary solves are not relaxed
   - `ensemble`: runs with sampled inputs (0 = off); `seed`. For a time-dependent simulation they check the linear band.
     FINN and the fuse29 predictor do not run on dual numbers, so with them the ensemble is the only band, also for
     the stationary solves (which get an ensemble only in that case)
@@ -40,6 +43,7 @@ Base.@kwdef struct Settings
     ip_min::Float64 = 0.3e6
     slices_ms::Vector{Int} = Int[]
     dt::Float64 = 0.025
+    finn_relax::Float64 = 0.7
     t_start::Union{Nothing,Float64} = nothing
     t_end::Union{Nothing,Float64} = nothing
     ensemble::Int = 0
@@ -77,6 +81,7 @@ end
 function check(cfg::Settings)
     all(in(MODES), cfg.modes) || error("modes are $(join(MODES, ", "))")
     all(in(PEDESTALS), cfg.pedestals) || error("pedestals are $(join(PEDESTALS, ", "))")
+    0.0 < cfg.finn_relax <= 1.0 || error("finn_relax is in (0, 1]")
     return cfg
 end
 
