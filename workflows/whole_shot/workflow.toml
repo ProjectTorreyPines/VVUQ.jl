@@ -11,6 +11,13 @@ file = "lists/d3d_200000.txt"
 origin = ""
 sha256 = "4d3014a94098973e06abf44b6d9d10e908c641d8c0964e9bb896a3d2e189b533"
 
+# Reference results of the list (phase metrics of a reference run), resolved and checked like the list. They are
+# computed from measured stored energies and are not in the repository either.
+[reference.d3d_200000_phase_metrics]
+file = "reference/d3d_200000_phase_metrics.csv"
+origin = ""
+sha256 = "08d9ca3ba29e4c29edeb60a49c8f39b0180c64629e1f63df9f78dfdf0722b0f4"
+
 # Phases of the discharge over which the errors are averaged. Their boundaries come from the data of the discharge when
 # the workflow runs (flat-top of the plasma current, measured L-H and H-L transitions); only the rules are set here.
 [phases]

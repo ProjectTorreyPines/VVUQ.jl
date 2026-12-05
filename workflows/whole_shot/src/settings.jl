@@ -23,8 +23,9 @@ Options of a whole-shot validation run.
   - `ensemble`: runs with sampled inputs (0 = off); `seed`. For a time-dependent simulation they check the linear band.
     FINN and the fuse29 predictor do not run on dual numbers, so with them the ensemble is the only band, also for
     the stationary solves (which get an ensemble only in that case)
-  - `algorithm`, `step_limit`, `max_iterations`: solver of the flux matcher in the stationary solves, the largest
-    relative change of a normalized gradient per iteration (`:simple` only) and the iteration limit
+  - `algorithm`, `step_limit`: solver of the flux matcher, in the stationary solves and at every step of the
+    time-dependent simulation, and the largest relative change of a normalized gradient per iteration (`:simple` only)
+  - `max_iterations`: iteration limit of the flux matcher in the stationary solves (a time step takes up to 100)
   - `n_workers`: worker processes of the run stage
   - `EFIT_tree`, `PROFILES_tree`, `CER_analysis_type`: DIII-D data sources; `fetch_timeout`: seconds allowed for the export
   - `gate_tol`, `gate_floor`: convergence gate of the stationary solves, see `VVUQ.converged`

@@ -100,7 +100,7 @@ Options (`--help` lists all):
 | `--slices` | subset of the stationary slice times in ms | all |
 | `--t_start`, `--t_end` | window of the time-dependent simulation in s | the whole shot |
 | `--ensemble` | runs with sampled inputs: per time-dependent simulation, and per stationary slice for FINN and fuse29 | 0 |
-| `--algorithm`, `--step_limit` | solver of the flux matcher in the stationary solves, and the largest relative change of a normalized gradient per iteration of the `simple` solver | `simple`, 0.25 |
+| `--algorithm`, `--step_limit` | solver of the flux matcher, in the stationary solves and at every step of the time-dependent simulation, and the largest relative change of a normalized gradient per iteration of the `simple` solver | `simple`, 0.25 |
 | `--finn_relax` | time-dependent simulation with FINN: relaxation of the predicted gradients towards the present ones, in (0, 1]; 1.0 = none (see "Models") | 0.7 |
 | `--max_iterations` | iteration limit of the flux matcher in the stationary solves | 500 |
 | `--n_workers` | worker processes of the run stage | 16 |
@@ -139,7 +139,8 @@ outside the band is model error; inside it, the inputs cannot tell prediction an
   below half of the stored energy at more than 95 % of the times). Otherwise the spread of the ensemble is used, when
   one was run with at least three members; otherwise the row has no band.
 
-With `--reference FILE`, the values of a reference run (a `phase_metrics.csv`) are printed under each row.
+With `--reference`, the values of a reference run are printed under each row: `--reference d3d_200000_phase_metrics`
+for the reference run of the listed discharge (see "Data"), or the `phase_metrics.csv` of a run of your own.
 
 ## Input uncertainties
 
@@ -177,4 +178,5 @@ expected at `lists/d3d_200000.txt` (ask the maintainers for one until the origin
 works as well: one line `D3D <shot> <t_start_ms> all t_start_ms=<ms> t_end_ms=<ms>` per discharge.
 
 The figures and movies in `analysis/` show measured profiles. They belong to the work folder and are not part of this
-repository. The phase metrics of the reference run will be published in the origin with the list.
+repository. The phase metrics of the reference run (`reference/d3d_200000_phase_metrics.csv`) are declared in
+`workflow.toml` and resolved like the list: from the origin, or from a copy placed at that path.

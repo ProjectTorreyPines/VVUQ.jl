@@ -289,8 +289,9 @@ function time_dependent_act!(act, ini, lh, cfg::Settings, fidelity::AbstractStri
     act.ActorFRESCO.nR = act.ActorFRESCO.nZ = 65
     act.ActorNeutralFueling.τp_over_τe = 0.25
     act.ActorFluxMatcher.evolve_plasma_sources = true
-    act.ActorFluxMatcher.algorithm = :default
-    act.ActorFluxMatcher.max_iterations = -100
+    act.ActorFluxMatcher.algorithm = Symbol(cfg.algorithm)      # the solver of the stationary solves, at every time step
+    cfg.algorithm == "simple" && (act.ActorFluxMatcher.step_limit = cfg.step_limit)
+    act.ActorFluxMatcher.max_iterations = -100                  # per time step; negative: no warning when the limit is reached
     act.ActorFluxMatcher.evolve_pedestal = false
     act.ActorFluxMatcher.evolve_Te = :flux_match
     act.ActorFluxMatcher.evolve_Ti = :flux_match

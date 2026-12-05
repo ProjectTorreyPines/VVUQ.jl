@@ -9,7 +9,7 @@ function validate(lists; stages=collect(STAGES), kw...)
     lists = [VVUQ.resolve_declared(wf, "lists", l) for l in (lists isa AbstractString ? [lists] : collect(lists))]
     haskey(kw, :reference) && !isempty(kw[:reference]) && (kw = merge(values(kw), (; reference=VVUQ.resolve_declared(wf, "reference", kw[:reference]))))
     slices = VVUQ.read_lists(lists)
-    cfg = check(Settings(; (k => v for (k, v) in kw if v !== nothing)...))
+    cfg = check(Settings(; (k => v for (k, v) in pairs(kw) if v !== nothing)...))
     stages = VVUQ.select_stages(stages, STAGES)
     println("shots: $(join((s.shot for s in slices), ", ")); modes: $(join(cfg.modes, ", ")); stages: $(join(stages, ", ")); workdir: $(workdir(cfg))")
     timings = Dict{String,Any}()
@@ -72,7 +72,7 @@ function parse_commandline(args)
         arg_type = Int
         default = 0
         "--algorithm"
-        help = "solver of the flux matcher in the stationary solves (an `ActorFluxMatcher` algorithm)"
+        help = "solver of the flux matcher, in the stationary solves and in the time-dependent simulation (an `ActorFluxMatcher` algorithm)"
         default = "simple"
         "--step_limit"
         help = "largest relative change of a normalized gradient per iteration of the `simple` solver"

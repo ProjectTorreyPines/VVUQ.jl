@@ -27,7 +27,7 @@ sha256 = "39cc421c744dc6c1a4c54c656e2ec65a44bc4ca12c1b2c7fc6b43ac0b0ca9185"
 [reference.d3d_reference_metrics]
 file = "reference/d3d_reference_metrics.csv"
 origin = ""
-sha256 = "8bfb815648c5079b9ee683fb27e16e7018ffa3bf3e24cdfe2af39f6ab408bd76"
+sha256 = "c3aef367af9d78b8f402a4396382bb521ca00b218cf26f0421698d30a7c4c4ef"
 
 [reference.mast_reference_metrics]
 file = "reference/mast_reference_metrics.csv"
