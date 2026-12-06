@@ -27,12 +27,12 @@ sha256 = "39cc421c744dc6c1a4c54c656e2ec65a44bc4ca12c1b2c7fc6b43ac0b0ca9185"
 [reference.d3d_reference_metrics]
 file = "reference/d3d_reference_metrics.csv"
 origin = ""
-sha256 = "c3aef367af9d78b8f402a4396382bb521ca00b218cf26f0421698d30a7c4c4ef"
+sha256 = "010d2a87c65d8092c2b778c870849ebc22b1f455927c51dd707cadad276b87b1"
 
 [reference.mast_reference_metrics]
 file = "reference/mast_reference_metrics.csv"
 origin = ""
-sha256 = "0727f1907b134b9459ea0b89bc7a228b0134fc00a8de7c9212488499167d4633"
+sha256 = "257377fecb96215b75355a57aed770ccf7f5e683dcb006bd7e6ddd6f1f7b31b9"
 
 # 1 sigma of the uncertain inputs of the uq stage, as fractions of the nominal value. They stand in for measured
 # uncertainties until the data carry them.

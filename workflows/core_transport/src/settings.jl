@@ -23,6 +23,8 @@ Options of a validation run for one device (`"D3D"` or `"MAST"`). Values not giv
   - `neoclassical`, `yanccnn_model`: `ActorNeoclassical` model and its surrogate (name or path stem)
   - `rho_start`, `rho_end`: flux matching on rho = rho_start:0.05:rho_end
   - `evolve_rotation`, `evolve_densities`: `:flux_match` or `:fixed`
+  - `algorithm`, `step_limit`: solver of the flux matcher (an `ActorFluxMatcher` algorithm) and the largest relative
+    change of a normalized gradient per iteration of the `simple` solver
   - `max_iterations`: iteration limit of the flux matcher
   - `n_workers`: worker processes of the prepare (DIII-D), run and uq stages; `n_prepare`: upper limit for prepare, where
     more than about 30 processes starting together slow each other down; `resume`: keep existing results, run only missing cases
@@ -49,7 +51,9 @@ Base.@kwdef struct Settings
     evolve_rotation::Symbol
     evolve_densities::Symbol
     lump_ions::Union{Nothing,Bool}
-    max_iterations::Int = 300
+    algorithm::Symbol = :simple
+    step_limit::Float64 = 0.25
+    max_iterations::Int = 500
     n_workers::Int = 8
     n_prepare::Int = 30
     resume::Bool = false

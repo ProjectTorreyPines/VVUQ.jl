@@ -115,8 +115,9 @@ launchers/run_container.sh lists/mast_100.txt --workdir WORK_MAST --reference re
 The Yancc-NN surrogates are large files that the NeoclassicalTransport package downloads on first use; the run and uq
 stages do this once before the worker processes start. `--yanccnn_model` takes a model name or the path of a model.
 
-The flux matcher stops after 300 iterations; `--max_iterations` changes the limit. A slice that has not matched by then
-is counted as not flux-matched (next section).
+The flux matcher uses the `simple` solver of `ActorFluxMatcher`, in which the relative change of a normalized gradient
+per iteration is limited to 0.25, and stops after 500 iterations; `--algorithm`, `--step_limit` and `--max_iterations`
+change these. A slice that has not matched by then is counted as not flux-matched (next section).
 
 ## Acceptance
 

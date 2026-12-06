@@ -45,7 +45,7 @@ import VVUQ
     @testset "extension" begin
         act = VVUQ.fluxmatch_act(; fidelity="GKNN", model="sat3_em_d3d_azf-1_withnegD", neoclassical="hirshmansigmar", rho_transport=0.2:0.05:0.75, evolve_rotation=:fixed, lump_ions=nothing)
         @test act.ActorTGLF.model == :GKNN && act.ActorTGLF.tglfnn_model == "sat3_em_d3d_azf-1_withnegD" && act.ActorFluxMatcher.evolve_rotation == :fixed
-        @test act.ActorFluxMatcher.algorithm == :simple_dfsane && act.ActorFluxMatcher.max_iterations == 300
+        @test act.ActorFluxMatcher.algorithm == :simple && act.ActorFluxMatcher.step_limit == 0.25 && act.ActorFluxMatcher.max_iterations == 500
         @test hasmethod(VVUQ.prepare_mast_slice, Tuple{String,String}) && hasmethod(VVUQ.seeded_dd, Tuple{CoreTransport.IMAS.DD{Float64},Vector{Symbol}})
     end
 end

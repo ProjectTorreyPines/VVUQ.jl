@@ -1,10 +1,11 @@
 function VVUQ.fluxmatch_act(; fidelity::AbstractString, model::AbstractString, neoclassical::AbstractString, yanccnn_model::AbstractString="",
-    rho_transport, evolve_rotation::Symbol=:flux_match, lump_ions::Union{Nothing,Bool}=true, max_iterations::Int=300)
+    rho_transport, evolve_rotation::Symbol=:flux_match, lump_ions::Union{Nothing,Bool}=true, algorithm::Symbol=:simple, step_limit::Real=0.25, max_iterations::Int=500)
     _, act = FUSE.study_parameters(:TGLFdb)
     act.ActorFluxMatcher.evolve_rotation = evolve_rotation
     act.ActorFluxMatcher.rho_transport = rho_transport
     act.ActorFluxMatcher.max_iterations = max_iterations
-    act.ActorFluxMatcher.algorithm = :simple_dfsane
+    act.ActorFluxMatcher.algorithm = algorithm
+    algorithm == :simple && (act.ActorFluxMatcher.step_limit = step_limit)
     act.ActorFluxMatcher.step_size = 1.0
     act.ActorFluxMatcher.z_max = (core=20.0, edge=100.0, rho_transition=0.80)
     act.ActorTGLF.model = Symbol(fidelity)
@@ -26,6 +27,17 @@ function VVUQ.prefetch_models(act)
     if act.ActorCoreTransport.model == :FINN && isdefined(TT, :load_finn_model_once)
         name = String(act.ActorFINN.finn_model)
         TT.load_finn_model_once(endswith(name, ".bson") ? name[begin:end-5] : name)
+    end
+    # TGLF-NN and GKNN model files that the package fetches on first use: once here, not by every worker at the same time
+    if act.ActorCoreTransport.model != :FINN && isdefined(TT, :resolve_model_path)
+        name = String(act.ActorTGLF.tglfnn_model)
+        for file in (act.ActorTGLF.model == :GKNN ? (name, name * "_gknn31") : (name,))
+            try
+                TT.resolve_model_path(file)
+            catch e
+                @warn "could not fetch the model file of $file before the run: $(first(split(sprint(showerror, e), '\n')))"
+            end
+        end
     end
     return nothing
 end
@@ -72,6 +84,7 @@ function run_case(job::VVUQ.FluxMatchJob, file::AbstractString)
         FUSE.ActorCoreTransport(dd, act)
         empty!(dd.summary.global_quantities)
         IMAS.imas2json(dd, joinpath(outdir, "result_dd_$(job.model).json"))
+        rm(joinpath(outdir, "error_$(job.model).txt"); force=true)   # of an earlier attempt
         row = FUSE.create_data_frame_row(dd, exp_values)
         return Dict{String,Any}(string(k) => v for (k, v) in pairs(row))
     catch e
