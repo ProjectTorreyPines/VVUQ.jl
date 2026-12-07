@@ -17,28 +17,46 @@ function sigma_ratio(r, q)
     return (y ./ y0) .* VVUQ.linear_sigma(d, r.sigmas)
 end
 rms(vs) = sqrt.(mean([v .^ 2 for v in vs]))
-uq_label(f, m, several) = several ? get(FIDELITY_LABEL, f, f) * " " * model_label(m) : get(FIDELITY_LABEL, f, f)
+# Short name of a transport model for figure labels: saturation rule and training set ("SAT3 joint", "SAT3 MAST-U")
+function short_model(model)
+    sat = match(r"sat(\d)", model)
+    set = occursin("d3d+mastu+nstx", model) ? "joint" : occursin("mastu", model) ? "MAST-U" : occursin("nstx", model) ? "NSTX" : occursin("d3d", model) ? "DIII-D" : ""
+    (sat === nothing || isempty(set)) && return model_label(model)
+    return "SAT$(sat.captures[1]) $set" * (occursin("negD", model) ? " negD" : "")
+end
+# Label of a run among `runs`: the fidelity alone where it says which run is meant, with the short model name otherwise
+function uq_label(f, m, runs)
+    name = get(FIDELITY_LABEL, f, f)
+    return count(r -> r[1] == f, runs) > 1 ? name * " " * short_model(m) : length(unique(last.(runs))) > 1 && f != "GKNN" ? name * " " * short_model(m) : name
+end
 
-# predicted against measured thermal stored energy with 1 sigma error bars from the inputs on both axes
-function wth_uq_plot(rows, runs, several, file)
+# One colour per run in the figures that show the runs side by side
+const RUN_COLORS = ["#c8501e", "#1f5fa8", "#3a8f4f", "#7a4fa3"]
+
+# predicted against measured thermal stored energy with 1 sigma error bars from the inputs on both axes; one panel and
+# one colour per run, the same axes in every panel
+function wth_uq_plot(rows, runs, file)
+    sets = [(f, m, [r for r in rows if r.fidelity == f && r.model == m && r.converged]) for (f, m) in runs]
+    sets = [s for s in sets if !isempty(s[3])]
+    isempty(sets) && return
+    top = 1.05 * maximum(max(r.wth_exp + r.sigma_exp, r.wth + r.sigma) for (_, _, kept) in sets for r in kept) / 1e3
     panels = []
-    for (f, m) in runs
-        kept = [r for r in rows if r.fidelity == f && r.model == m && r.converged]
-        isempty(kept) && continue
+    for (i, (f, m, kept)) in enumerate(sets)
+        color = RUN_COLORS[mod1(i, length(RUN_COLORS))]
         x, y = [r.wth_exp for r in kept] ./ 1e3, [r.wth for r in kept] ./ 1e3
         ex, ey = [r.sigma_exp for r in kept] ./ 1e3, [r.sigma for r in kept] ./ 1e3
-        top = 1.08 * max(maximum(x .+ ex), maximum(y .+ ey))
         ratio = VVUQ.ratio_statistics(y ./ x)
-        p = plot(; xlabel=LaTeXStrings.latexstring(raw"W_\mathrm{th,exp}\ [\mathrm{kJ}]"), ylabel=LaTeXStrings.latexstring(raw"W_\mathrm{th,pred}\ [\mathrm{kJ}]"),
-            title=@sprintf("%s\nN = %d, median %.2f, rms dev. %.0f%%", uq_label(f, m, several), length(kept), ratio.median, ratio.rms_deviation), titlefontsize=10,
-            xlims=(0, top), ylims=(0, top), aspect_ratio=1, legend=:topleft, fontfamily=FONT, guidefontsize=13, tickfontsize=9, legendfontsize=8, grid=false)
-        plot!(p, [0, top], [0, top]; color=:black, lw=1, label="")
-        plot!(p, [0, top], [0, 1.2 * top]; color=:grey, lw=0.7, linestyle=:dash, label="")
-        plot!(p, [0, top], [0, 0.8 * top]; color=:grey, lw=0.7, linestyle=:dash, label=LaTeXStrings.latexstring(raw"\pm 20\%"))
-        scatter!(p, x, y; xerror=ex, yerror=ey, ms=3, msw=0.6, markerstrokecolor=:royalblue, color=:royalblue, alpha=0.75, label=LaTeXStrings.latexstring(raw"1\sigma\ \mathrm{from\ inputs}"))
+        p = plot(; xlabel="measured thermal energy [kJ]", ylabel="flux-matched thermal energy [kJ]",
+            title=@sprintf("%s\n%d slices, median %.2f, rms %.0f %%", uq_label(f, m, runs), length(kept), ratio.median, ratio.rms_deviation),
+            titlefontsize=10, titlelocation=:left, xlims=(0, top), ylims=(0, top), aspect_ratio=1, legend=false, fontfamily=FONT,
+            guidefontsize=11, tickfontsize=10, grid=false, framestyle=:axes)
+        plot!(p, [0, top], [0, 1.2 * top]; color=:grey60, lw=0.7, linestyle=:dash)
+        plot!(p, [0, top], [0, 0.8 * top]; color=:grey60, lw=0.7, linestyle=:dash)
+        plot!(p, [0, top], [0, top]; color=:black, lw=1)
+        scatter!(p, x, y; xerror=ex, yerror=ey, ms=3, msw=0.4, markerstrokecolor=color, markerstrokealpha=0.45, color, alpha=0.9)
+        i == 1 && annotate!(p, 0.04 * top, 0.93 * top, text(LaTeXStrings.latexstring(raw"\mathrm{bars:}\ 1\sigma\ \mathrm{from\ inputs}"), 9, :left))
         push!(panels, p)
     end
-    isempty(panels) && return
     fig = plot(panels...; layout=(1, length(panels)), size=(430 * length(panels), 450), dpi=300, left_margin=4Plots.mm, bottom_margin=4Plots.mm)
     savefig(fig, file * ".png"); savefig(fig, file * ".pdf")
 end
@@ -100,13 +118,12 @@ end
 
 function uq_figures(rows, cfg::Settings, out)
     runs = unique((r.fidelity, r.model) for r in rows)
-    several = length(unique(m for (_, m) in runs)) > 1
-    labels = [uq_label(f, m, several) for (f, m) in runs]
+    labels = [uq_label(f, m, runs) for (f, m) in runs]
     device = device_title(cfg.device)
     for mode in unique(r.mode for r in rows)
         sub = [r for r in rows if r.mode == mode]
         tag = mode == "all" ? "" : "_$(mode)mode"
-        wth_uq_plot(sub, runs, several, joinpath(out, "wth_uq$tag"))
+        wth_uq_plot(sub, runs, joinpath(out, "wth_uq$tag"))
         by_run = [Dict(r.key => r for r in sub if r.fidelity == f && r.model == m && r.converged) for (f, m) in runs]
         common = sort(collect(reduce(intersect, keys.(by_run))))
         if !isempty(common)
@@ -117,7 +134,7 @@ function uq_figures(rows, cfg::Settings, out)
     mkpath(joinpath(out, "uq_slices"))
     for k in unique(r.key for r in rows)
         recs = [r for (f, m) in runs for r in rows if r.key == k && r.fidelity == f && r.model == m]
-        labs = [uq_label(r.fidelity, r.model, several) for r in recs]
+        labs = [uq_label(r.fidelity, r.model, runs) for r in recs]
         slice_uq_plot(recs, labs, "$device $(recs[1].shot), $(recs[1].time_ms) ms: 1 sigma from the input uncertainties", joinpath(out, "uq_slices", "uq_$k"))
     end
     return nothing
