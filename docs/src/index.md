@@ -11,6 +11,7 @@ trained model) and is then scored on the same slices as before.
 |----------|-------------------|---------|--------|
 | Core transport | flux-matched profiles and thermal stored energy from TGLF-NN and GKNN, with input-uncertainty bands | DIII-D, MAST | working |
 | Whole shot | stationary slices and a time-dependent simulation of a whole discharge, with input-uncertainty bands | DIII-D | working |
+| Neoclassical | ion temperature predicted with a candidate neoclassical model (Yancc-NN) against a baseline (Hirshman-Sigmar) | MAST | working |
 | Pedestal | pedestal height and width from EPED-NN | DIII-D | skeleton |
 
 ## What every workflow has in common

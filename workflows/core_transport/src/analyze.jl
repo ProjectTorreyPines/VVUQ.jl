@@ -13,22 +13,17 @@ function excluded_slices(slices, cfg::Settings)
 end
 
 """
-    analyze_stage(slices, cfg)
+    load_records(slices, cfg)
 
-Convergence gate, per-slice and summary error tables and figures, written to `workdir/analysis/<setup>/`. Returns that folder.
+One record per `(fidelity, model)` of `cfg.runs` and listed slice with a result: the convergence gate (`converged`),
+the measured and the flux-matched thermal stored energy, the row of the result table (`row`) and the profiles with
+their relative errors on `RHO_ERR` (`pe`, see `profile_errors`; `nothing` when the result file cannot be read).
 """
-function analyze_stage(slices, cfg::Settings)
-    out = joinpath(workdir(cfg), "analysis", run_tag(cfg))
-    mkpath(out)
-    ENV["GKSwstype"] = "100"
-    modes = unique(s.mode for s in slices)
+function load_records(slices, cfg::Settings)
     mode_of = Dict(key(s) => s.mode for s in slices)
     prepared = prepared_dir(cfg)
-    n_prepared = Dict(m => count(s -> s.mode == m && isfile(joinpath(prepared, "ods_$(key(s)).json")), slices) for m in modes)
-    inside = RHO_ERR .<= cfg.rho_end + 1e-6
     tol, floor = cfg.gate_tol, cfg.gate_floor
-
-    records = []     # one per (fidelity, model, slice)
+    records = []
     excluded = excluded_slices(slices, cfg)
     for (fidelity, model) in cfg.runs
         file = joinpath(results_dir(cfg, fidelity), "data_frame_$(model).json")
@@ -48,6 +43,25 @@ function analyze_stage(slices, cfg::Settings)
                 converged=ok, wth_exp=Float64(row["WTH_exp"]), wth=Float64(row["WTH"]), row, pe))
         end
     end
+    return records
+end
+
+"""
+    analyze_stage(slices, cfg)
+
+Convergence gate, per-slice and summary error tables and figures, written to `workdir/analysis/<setup>/`. Returns that folder.
+"""
+function analyze_stage(slices, cfg::Settings)
+    out = joinpath(workdir(cfg), "analysis", run_tag(cfg))
+    mkpath(out)
+    ENV["GKSwstype"] = "100"
+    modes = unique(s.mode for s in slices)
+    prepared = prepared_dir(cfg)
+    n_prepared = Dict(m => count(s -> s.mode == m && isfile(joinpath(prepared, "ods_$(key(s)).json")), slices) for m in modes)
+    inside = RHO_ERR .<= cfg.rho_end + 1e-6
+    records = load_records(slices, cfg)     # one per (fidelity, model, slice)
+    excluded = excluded_slices(slices, cfg)
+    tol, floor = cfg.gate_tol, cfg.gate_floor
     isempty(records) && error("nothing to analyze in $(joinpath(workdir(cfg), "results"))")
     rmean(v) = mean(v[inside])
     re_wth(r) = 100 * abs(r.wth - r.wth_exp) / r.wth_exp

@@ -43,6 +43,19 @@ To validate a model under development, use the native installation and add the c
   before comparing numbers.
 - The lists are frozen: do not edit them. Their checksums are in `workflow.toml` and are checked by every run.
 
+## How to run `neoclassical`
+
+Same installation step in `workflows/neoclassical`, then:
+
+```bash
+julia --project=. run.jl mast_100 --workdir WORK_NEO --reference mast_neoclassical_metrics
+```
+
+- It runs the flux matches of `core_transport` twice, with `--candidate` (default `yanccnn`) and `--baseline`
+  (`hirshmansigmar`), and compares the predicted ion temperature of the two on the slices flux-matched with both.
+- Report the table printed at the end together with that of the reference; the figure is `ti_comparison.png` in
+  `analysis/neoclassical_<candidate>_vs_<baseline>/`.
+
 ## How to run `whole_shot`
 
 Same installation step in `workflows/whole_shot`, then:

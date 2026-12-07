@@ -53,6 +53,7 @@ jobs:
       matrix:
         workflow:
           - core_transport
+          - neoclassical
           - pedestal
           - whole_shot
     steps:
