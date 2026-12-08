@@ -87,14 +87,14 @@ Stages (`--stage fetch,prepare,run,analyze`; each one keeps what is already ther
 |---|---|---|
 | `fetch` | one export of the discharge through the Fusion Data Platform (needs `fdp login`) | `h5/` |
 | `prepare` | inputs of the stationary solves: every fourth equilibrium time of the listed range with at least 0.5 MW of deposited beam and EC power and 0.3 MA of current; history of the confinement modes; actuators over the whole discharge | `db/<shot>/` |
-| `run` | the simulations, on Float64 and on dual numbers | `results/<shot>/stationary_<pedestal>_<model>/slice_<ms>.json`, `results/<shot>/time_dependent_<pedestal>_<model>/traces.json` |
+| `run` | the simulations, on Float64 and on dual numbers | `results/<shot>/stationary_<pedestal>_<model>/slice_<ms>.json`, `results/<shot>/time_dependent_<pedestal>_<model>/traces.json`, `results/<shot>/replay/` |
 | `analyze` | phase table, figures, movies | `analysis/<shot>/` |
 
 Options (`--help` lists all):
 
 | Option | Meaning | Default |
 |---|---|---|
-| `--mode` | `stationary`, `time_dependent` or both | both |
+| `--mode` | `stationary`, `time_dependent`, `replay` (see "Replay run"), comma-separated | `stationary,time_dependent` |
 | `--fidelity` | `TGLFNN`, `GKNN`, `FINN`, comma-separated | `TGLFNN,GKNN` |
 | `--pedestal` | `none`, `dynamic`, `fuse29`, comma-separated. The time-dependent simulation runs those other than `none` (`dynamic` when there is none) | `none` |
 | `--slices` | subset of the stationary slice times in ms | all |
@@ -103,12 +103,51 @@ Options (`--help` lists all):
 | `--algorithm`, `--step_limit` | solver of the flux matcher, in the stationary solves and at every step of the time-dependent simulation, and the largest relative change of a normalized gradient per iteration of the `simple` solver | `simple`, 0.25 |
 | `--finn_relax` | time-dependent simulation with FINN: relaxation of the predicted gradients towards the present ones, in (0, 1]; 1.0 = none (see "Models") | 0.7 |
 | `--max_iterations` | iteration limit of the flux matcher in the stationary solves | 500 |
+| `--fresco_grid` | grid points in R and in Z of the equilibrium solver. Results do not carry the grid in their name: use a work folder of its own for another grid | 65 |
 | `--n_workers` | worker processes of the run stage | 16 |
 
 The stationary solves are many short tasks (a minute to a few minutes each on Float64, more on dual numbers); a
 time-dependent simulation is one long task per model, and each ensemble member is one more. Run the stages on a compute
 node. A time-dependent run takes several GB of memory per worker: an ensemble of 30 with 31 workers used about 330 GB,
 so run one ensemble per node.
+
+## Replay run
+
+`--mode replay` runs the time-dependent simulation with the fitted profiles replayed: core transport and pedestal are
+not predicted, while the current is diffused (QED), the equilibrium is re-solved at every step (FRESCO) and the sources
+are recomputed. Nothing is validated by it. Its product is a data set for work that starts from the experiment: a
+current profile and an equilibrium that are consistent with the measured pressure, which the fitted profiles next to
+the reconstructed equilibrium are not.
+
+```bash
+julia --project=. run.jl d3d_200000 --workdir WORK --stage run,analyze --mode replay
+```
+
+`results/<shot>/replay/` holds
+
+| File | Content |
+|---|---|
+| `imas/master.h5` | the whole run in the HDF5 layout of the ITER access layer, data dictionary 3.41.0, with the quantities of that dictionary only. Open the folder, not the file: `imas.DBEntry("imas:hdf5?path=<...>/replay/imas", "r").get("equilibrium", autoconvert=False)` with `imas-python` and `imas-core` |
+| `imas/fuse.h5` | the same run with everything, in the layout of FUSE (`IMAS.hdf2imas`) |
+| `traces.json` | Te0, Ti0, ne0, W_th and q0 of the run and of the experiment; plasma current, internal inductance and q95 of the equilibrium of the run and of the reconstruction |
+
+The run takes the settings of the time-dependent simulation (`--t_start`, `--t_end`), one process and a few minutes;
+the models, pedestals and the ensemble do not apply. The measured magnetics histories are not carried into the file.
+Where an equilibrium solve does not converge, FUSE keeps the previous equilibrium for that step and warns in the log.
+In the file the equilibrium is labelled FRESCO; its first time slices are the reconstruction the run starts from, on the
+grid of the reconstruction, while the others are on the grid of FRESCO. Three things to know when the file is used:
+
+- `equilibrium.time_slice[].profiles_2d[].j_tor` is the current density on the whole (R, Z) grid as the solver gives
+  it, so it includes the current of the coils that lie inside the grid; inside the plasma boundary it is the plasma
+  current density.
+- `pf_active.coil[].current` is the current per turn (the convention of the data dictionary): multiply by the turns
+  for the total current of a coil.
+- The poloidal flux of `core_profiles` and that of the equilibrium differ by an offset that is constant in radius and
+  changes in time: compare normalised flux or flux differences, not
+  absolute values.
+
+The `analyze` stage prints the ratio of the run to the reconstruction for plasma current, internal inductance, q95 and
+q0. The file holds measured profiles: it belongs to the work folder, like the figures.
 
 ## Phases and metrics
 

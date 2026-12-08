@@ -47,7 +47,7 @@ function parse_commandline(args)
         help = "comma-separated stages: fetch,prepare,run,analyze"
         default = "fetch,prepare,run,analyze"
         "--mode"
-        help = "comma-separated simulations: stationary,time_dependent"
+        help = "comma-separated simulations: stationary, time_dependent, replay (fitted profiles replayed with current diffusion and equilibrium evolved; writes an IMAS file)"
         default = "stationary,time_dependent"
         "--fidelity"
         help = "comma-separated core transport models: TGLFNN, GKNN (flux match) and/or FINN (direct prediction)"
@@ -86,6 +86,10 @@ function parse_commandline(args)
         help = "time-dependent simulation with FINN: relaxation of the predicted gradients towards the present ones (1.0 = none)"
         arg_type = Float64
         default = 0.7
+        "--fresco_grid"
+        help = "grid points in R and in Z of the equilibrium solver (FRESCO)"
+        arg_type = Int
+        default = 65
         "--n_workers"
         help = "worker processes of the run stage"
         arg_type = Int
@@ -113,6 +117,6 @@ function main(args=ARGS)
     csv(x) = String.(split(x, ","; keepempty=false))
     return validate(a["lists"]; stages=csv(a["stage"]), workdir=a["workdir"], modes=csv(a["mode"]), fidelities=csv(a["fidelity"]), model=a["model"],
         pedestals=csv(a["pedestal"]), slices_ms=parse.(Int, csv(a["slices"])), t_start=a["t_start"], t_end=a["t_end"], ensemble=a["ensemble"],
-        algorithm=a["algorithm"], step_limit=a["step_limit"], max_iterations=a["max_iterations"], finn_relax=a["finn_relax"], n_workers=a["n_workers"], EFIT_tree=a["EFIT_TREE"], PROFILES_tree=a["PROFILES_TREE"],
+        algorithm=a["algorithm"], step_limit=a["step_limit"], max_iterations=a["max_iterations"], finn_relax=a["finn_relax"], fresco_grid=a["fresco_grid"], n_workers=a["n_workers"], EFIT_tree=a["EFIT_TREE"], PROFILES_tree=a["PROFILES_TREE"],
         CER_analysis_type=a["CER_ANALYSIS_TYPE"], reference=a["reference"])
 end

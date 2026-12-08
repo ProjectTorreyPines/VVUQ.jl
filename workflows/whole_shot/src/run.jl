@@ -14,6 +14,7 @@ struct RunJob <: Function
     cfg::Settings
 end
 (job::RunJob)(task) = task.kind == :stationary ? stationary_slice(job.cfg, task.shot, task.tms, task.fidelity, task.pedestal; member=task.member) :
+                      task.kind == :replay ? replay(job.cfg, task.shot) :
                       time_dependent(job.cfg, task.shot, task.fidelity, task.pedestal; member=task.member)
 
 """
@@ -23,7 +24,9 @@ Run the simulations of `cfg.modes` for every listed discharge, every model of `c
 option: the stationary solves of the prepared slices (`results/<shot>/stationary_<pedestal>_<model>/slice_<ms>.json`)
 and the time-dependent simulation (`results/<shot>/time_dependent_<pedestal>_<model>/traces*.json`). With
 `cfg.ensemble` members, every time-dependent simulation gets an ensemble, and so do the stationary solves of the
-combinations that have no linear band (FINN, fuse29). Results that are already there are kept.
+combinations that have no linear band (FINN, fuse29). The mode `"replay"` adds one run per discharge with the fitted
+profiles replayed (`results/<shot>/replay/`, see `replay`), whatever the models listed. Results that are already
+there are kept.
 """
 function run_stage(slices, cfg::Settings)
     stationary, dynamic = NamedTuple[], NamedTuple[]
@@ -39,13 +42,20 @@ function run_stage(slices, cfg::Settings)
             end
         end
     end
+    if "replay" in cfg.modes
+        for shot in unique(s.shot for s in slices)
+            push!(dynamic, (kind=:replay, shot=shot, tms=0, fidelity="", pedestal="", member=0))
+        end
+    end
     # model files that are downloaded on first use: once here, not by every worker at the same time
-    for fidelity in cfg.fidelities
-        VVUQ.prefetch_models(stationary_act(cfg, fidelity, "none", Dict()))
+    if !isempty(stationary) || any(t -> t.kind == :time_dependent, dynamic)
+        for fidelity in cfg.fidelities
+            VVUQ.prefetch_models(stationary_act(cfg, fidelity, "none", Dict()))
+        end
     end
     any(p -> p == "fuse29", cfg.pedestals) && FUSE.load_pedestal_nn()
     # many short stationary solves on many processes; few long time-dependent runs on few processes with more threads each
-    for (name, tasks, threads) in (("stationary", stationary, 2), ("time-dependent", dynamic, max(2, Sys.CPU_THREADS ÷ (2 * max(1, min(cfg.n_workers, length(dynamic)))))))
+    for (name, tasks, threads) in (("stationary", stationary, 2), ("time-dependent", dynamic, clamp(Sys.CPU_THREADS ÷ (2 * max(1, min(cfg.n_workers, length(dynamic)))), 2, 16)))
         isempty(tasks) && continue
         n = min(cfg.n_workers, length(tasks))
         println("run: $(length(tasks)) $name task(s) on $n process(es) with $threads thread(s) each"); flush(stdout)
@@ -53,7 +63,8 @@ function run_stage(slices, cfg::Settings)
         try
             reports = pmap(RunJob(cfg), tasks; on_error=e -> "FAILED worker: $(VVUQ.oneline(e))")
             for (t, r) in zip(tasks, reports)
-                id = t.kind == :stationary ? "stationary_$(t.pedestal)_$(lowercase(t.fidelity))_$(t.tms)_$(t.member)" : "time_dependent_$(t.pedestal)_$(lowercase(t.fidelity))_$(t.member)"
+                id = t.kind == :stationary ? "stationary_$(t.pedestal)_$(lowercase(t.fidelity))_$(t.tms)_$(t.member)" :
+                     t.kind == :replay ? "replay" : "time_dependent_$(t.pedestal)_$(lowercase(t.fidelity))_$(t.member)"
                 set_status(cfg, "run", "$(t.shot)_$id", r)
             end
             println("run: $(count(r -> !occursin("FAILED", r), reports)) of $(length(tasks)) $name task(s) finished"); flush(stdout)

@@ -196,7 +196,11 @@ function analyze_stage(slices, cfg::Settings)
                 add!("time_dependent", pedestal, fidelity, d, trues(length(d.t)), d.band)
             end
         end
-        isempty(records) && error("no results for shot $shot in $(joinpath(workdir(cfg), "results")): run the run stage")
+        replayed = replay_summary(cfg, shot)
+        if isempty(records)
+            replayed || error("no results for shot $shot in $(joinpath(workdir(cfg), "results")): run the run stage")
+            continue
+        end
 
         num(x) = isfinite(x) ? @sprintf("%.2f", x) : "NaN"
         open(joinpath(out, "phase_metrics.csv"), "w") do io

@@ -4,8 +4,10 @@
 Options of a whole-shot validation run.
 
   - `workdir`: folder for data, results and analysis
-  - `modes`: `"stationary"` (a series of stationary solves on single time slices) and/or `"time_dependent"` (one
-    simulation of the discharge in time)
+  - `modes`: `"stationary"` (a series of stationary solves on single time slices), `"time_dependent"` (one
+    simulation of the discharge in time) and/or `"replay"` (the time-dependent simulation with the fitted profiles
+    replayed in place of the transport and pedestal models, so that current diffusion and equilibrium give a current
+    profile and an equilibrium consistent with the measured pressure; written as an IMAS file, see `replay`)
   - `fidelities`: core transport: an `ActorTGLF` model in a flux match (`"TGLFNN"`, `"GKNN"`) or `"FINN"`, the network
     that predicts the flux-matched gradients directly; `model`: the TGLF-NN name; `finn_model`: the FINN name
   - `pedestals`: `"none"` (measured profiles outside rho = 0.8; stationary solves only), `"dynamic"` (EPED-NN in
@@ -20,6 +22,7 @@ Options of a whole-shot validation run.
   - `finn_relax`: relaxation of the gradients that FINN predicts towards the present ones in the time-dependent
     simulation (1.0 = none), against a step-to-step alternation of the profiles; ignored with a
     warning by a FUSE whose `ActorFINN` has no `relax` option. The stationary solves are not relaxed
+  - `fresco_grid`: number of grid points in R and in Z of the equilibrium solver (FRESCO)
   - `ensemble`: runs with sampled inputs (0 = off); `seed`. For a time-dependent simulation they check the linear band.
     FINN and the fuse29 predictor do not run on dual numbers, so with them the ensemble is the only band, also for
     the stationary solves (which get an ensemble only in that case)
@@ -45,6 +48,7 @@ Base.@kwdef struct Settings
     slices_ms::Vector{Int} = Int[]
     dt::Float64 = 0.025
     finn_relax::Float64 = 0.7
+    fresco_grid::Int = 65
     t_start::Union{Nothing,Float64} = nothing
     t_end::Union{Nothing,Float64} = nothing
     ensemble::Int = 0
@@ -66,7 +70,7 @@ end
 default_uncertainties() = Dict{String,Float64}(k => Float64(v) for (k, v) in get(VVUQ.load_workflow(WORKFLOW_DIR), "uncertainties", Dict()))
 
 const STAGES = ("fetch", "prepare", "run", "analyze")
-const MODES = ("stationary", "time_dependent")
+const MODES = ("stationary", "time_dependent", "replay")
 const PEDESTALS = ("none", "dynamic", "fuse29")
 
 # whether a combination runs on dual numbers (the linear band); the two networks below convert their inputs to floats
@@ -83,6 +87,7 @@ function check(cfg::Settings)
     all(in(MODES), cfg.modes) || error("modes are $(join(MODES, ", "))")
     all(in(PEDESTALS), cfg.pedestals) || error("pedestals are $(join(PEDESTALS, ", "))")
     0.0 < cfg.finn_relax <= 1.0 || error("finn_relax is in (0, 1]")
+    cfg.fresco_grid >= 17 || error("fresco_grid is at least 17")
     return cfg
 end
 
@@ -100,6 +105,11 @@ function time_dependent_dir(cfg::Settings, shot, pedestal, fidelity)
     window = cfg.t_start === nothing && cfg.t_end === nothing ? "" :
              @sprintf("_%s_%s", cfg.t_start === nothing ? "start" : string(round(Int, 1e3 * cfg.t_start)), cfg.t_end === nothing ? "end" : string(round(Int, 1e3 * cfg.t_end)))
     return joinpath(workdir(cfg), "results", string(shot), "time_dependent_$(pedestal)_$(lowercase(fidelity))$(window)")
+end
+function replay_dir(cfg::Settings, shot)
+    window = cfg.t_start === nothing && cfg.t_end === nothing ? "" :
+             @sprintf("_%s_%s", cfg.t_start === nothing ? "start" : string(round(Int, 1e3 * cfg.t_start)), cfg.t_end === nothing ? "end" : string(round(Int, 1e3 * cfg.t_end)))
+    return joinpath(workdir(cfg), "results", string(shot), "replay$(window)")
 end
 analysis_dir(cfg::Settings, shot) = joinpath(workdir(cfg), "analysis", string(shot))
 inputs_of(cfg::Settings) = VVUQ.uncertain_inputs(cfg.uncertainties)

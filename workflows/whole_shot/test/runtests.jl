@@ -36,6 +36,8 @@ import JSON
         @test_throws ErrorException WholeShot.check(WholeShot.Settings(; finn_relax=0.0))
         @test WholeShot.check(WholeShot.Settings(; finn_relax=0.5)).finn_relax == 0.5
         @test WholeShot.Settings().finn_relax == 0.7
+        @test WholeShot.Settings().fresco_grid == 65 && WholeShot.check(WholeShot.Settings(; fresco_grid=129)).fresco_grid == 129
+        @test_throws ErrorException WholeShot.check(WholeShot.Settings(; fresco_grid=8))
         @test WholeShot.after_ramp_only("FINN") && !WholeShot.after_ramp_only("TGLFNN")
     end
     @testset "phases" begin
@@ -130,6 +132,42 @@ import JSON
             end
             d = WholeShot.load_stationary(dir, cfg)
             @test d.band == "ensemble" && d.s[1] ≈ 0.1 && length(d.rows) == 1
+        end
+    end
+    @testset "replay" begin
+        IMAS = WholeShot.IMAS
+        @test WholeShot.check(WholeShot.Settings(; modes=["replay"])).modes == ["replay"]
+        @test endswith(WholeShot.replay_dir(WholeShot.Settings(; workdir="w"), 1), joinpath("results", "1", "replay"))
+        @test endswith(WholeShot.replay_dir(WholeShot.Settings(; workdir="w", t_start=3.0), 1), joinpath("results", "1", "replay_3000_end"))
+        dd = IMAS.dd()
+        dd.core_profiles.time = [0.0, 1.0]
+        dd.core_profiles.global_quantities.ip = [1e6, 1.1e6]
+        dd.core_profiles.global_quantities.ejima = [0.4]                 # not on the time base
+        dd.core_sources.time = [0.0, 1.0]
+        resize!(dd.core_sources.source, 1)
+        dd.core_sources.source[1].identifier.name = "ohmic"
+        resize!(dd.pf_active.coil, 1)
+        dd.pf_active.coil[1].name = "F1A"
+        @test WholeShot.imas_ready!(dd; comment="test") == ["core_profiles.global_quantities.ejima"]
+        @test dd.core_profiles.ids_properties.homogeneous_time == 1      # a time base of its own
+        @test dd.core_sources.ids_properties.homogeneous_time == 0       # each source slice carries its time
+        @test dd.pf_active.ids_properties.homogeneous_time == 0          # no time base
+        @test dd.pf_active.ids_properties.version_put.data_dictionary == WholeShot.DATA_DICTIONARY
+        @test dd.core_profiles.ids_properties.comment == "test"
+        @test ismissing(dd.core_profiles.global_quantities, :ejima) && dd.core_profiles.global_quantities.ip == [1e6, 1.1e6]
+        @test isempty(dd.equilibrium)                                    # an empty IDS is left empty
+        mktempdir() do dir
+            WholeShot.write_imas(dd, joinpath(dir, "imas"); shot=1)
+            @test isfile(joinpath(dir, "imas", "fuse.h5"))
+            back = IMAS.IMASdd.h5i2imas(joinpath(dir, "imas", "master.h5"))
+            @test back.core_profiles.global_quantities.ip == [1e6, 1.1e6] && back.pf_active.coil[1].name == "F1A"
+            # the summary of the analysis reads the traces of a replay run
+            cfg = WholeShot.Settings(; workdir=dir)
+            @test !WholeShot.replay_summary(cfg, 1)
+            mkpath(WholeShot.replay_dir(cfg, 1))
+            tr(x) = Dict("ip" => [x, x], "li_3" => [1.0, nothing], "q_95" => [nothing, nothing], "q0" => [1.0, 1.0], "Wth" => [1.0, 1.0])
+            open(io -> JSON.print(io, Dict("t_start" => 0.5, "time" => [1.0, 2.0], "run" => tr(1.1e6), "experiment" => tr(1.0e6))), joinpath(WholeShot.replay_dir(cfg, 1), "traces.json"), "w")
+            @test WholeShot.replay_summary(cfg, 1)
         end
     end
 end

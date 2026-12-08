@@ -124,7 +124,7 @@ function stationary_act(cfg::Settings, fidelity::AbstractString, pedestal::Abstr
         act.ActorWPED.ped_to_core_fraction = lh["W_ped_to_core_fraction"]
     end
     act.ActorEquilibrium.model = :FRESCO
-    act.ActorFRESCO.nR = act.ActorFRESCO.nZ = 65
+    act.ActorFRESCO.nR = act.ActorFRESCO.nZ = cfg.fresco_grid
     act.ActorCurrent.model = :none
     for m in (:nb_model, :ec_model, :lh_model, :ic_model, :pellet_model)
         setproperty!(act.ActorSources, m, :none)
@@ -286,7 +286,7 @@ function time_dependent_act!(act, ini, lh, cfg::Settings, fidelity::AbstractStri
         act.ActorPedestal.mode_transitions = lh.mode_transitions
     end
     act.ActorEquilibrium.model = :FRESCO
-    act.ActorFRESCO.nR = act.ActorFRESCO.nZ = 65
+    act.ActorFRESCO.nR = act.ActorFRESCO.nZ = cfg.fresco_grid
     act.ActorNeutralFueling.τp_over_τe = 0.25
     act.ActorFluxMatcher.evolve_plasma_sources = true
     act.ActorFluxMatcher.algorithm = Symbol(cfg.algorithm)      # the solver of the stationary solves, at every time step
