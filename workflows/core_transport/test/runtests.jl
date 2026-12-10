@@ -6,16 +6,16 @@ import VVUQ
 
 @testset "core_transport" begin
     @testset "settings" begin
-        d3d = CoreTransport.Settings("d3d"; workdir="w", neoclassical="yanccnn", rho_end=0.8, shots=[2], runs=nothing)
+        d3d = CoreTransport.Settings("d3d"; workdir="w", neoclassical="changhinton", rho_end=0.8, shots=[2], runs=nothing)
         @test d3d.device == "D3D" && d3d.rho_start == 0.1 && d3d.evolve_densities == :flux_match && d3d.gate_rho_min == 0.0
-        @test CoreTransport.run_tag(d3d) == "yanccnn_rho0p80"
+        @test CoreTransport.run_tag(d3d) == "changhinton_rho0p80"
         @test CoreTransport.database(d3d) == joinpath(abspath("w"), "db")
-        @test endswith(CoreTransport.results_dir(d3d, "GKNN"), joinpath("results", "GKNN_yanccnn_rho0p80"))
+        @test endswith(CoreTransport.results_dir(d3d, "GKNN"), joinpath("results", "GKNN_changhinton_rho0p80"))
         @test CoreTransport.h5name(d3d, 1, "CERAUTO") == "D3D_1_EFIT02_ZIPFIT01_CERAUTO.h5"
         @test CoreTransport.selected_shots([VVUQ.Slice("D3D", 1, 1, "L"), VVUQ.Slice("D3D", 2, 1, "L")], d3d) == [2]
         mast = CoreTransport.Settings("MAST")
         @test mast.evolve_densities == :fixed && mast.evolve_rotation == :fixed && mast.gate_rho_min == 0.3
-        @test mast.neoclassical == "yanccnn" && mast.wth_fit_over_efit == (0.45, 1.1)
+        @test mast.neoclassical == "hirshmansigmar" && mast.wth_fit_over_efit == (0.45, 1.1)
         @test collect(CoreTransport.rho_transport(mast)) ≈ collect(0.2:0.05:0.75)
         @test CoreTransport.fidelities(mast) == ["GKNN", "TGLFNN"]
         @test length(CoreTransport.models_of(mast, "TGLFNN")) == 2

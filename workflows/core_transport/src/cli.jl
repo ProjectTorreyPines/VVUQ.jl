@@ -74,9 +74,7 @@ function parse_commandline(args)
         help = "comma-separated ActorTGLF models (TGLFNN, GKNN), used with --models"
         default = "TGLFNN,GKNN"
         "--neoclassical"
-        help = "ActorNeoclassical model (hirshmansigmar, yanccnn, ...)"
-        "--yanccnn_model"
-        help = "Yancc-NN flux surrogate (name or path stem) used with --neoclassical yanccnn"
+        help = "ActorNeoclassical model (hirshmansigmar, changhinton, neo)"
         "--rho_start"
         help = "first radius of the flux-matching grid rho_start:0.05:rho_end"
         arg_type = Float64
@@ -175,7 +173,7 @@ function main(args=ARGS)
     end
     uncertainties = a["uncertainties"] === nothing ? nothing : Dict{String,Float64}(String(first(split(p, "="))) => parse(Float64, last(split(p, "="))) for p in csv(a["uncertainties"]))
     return validate(a["lists"]; stages=csv(a["stage"]), workdir=a["workdir"], database=a["database"], shots=parse.(Int, csv(a["shots"])), runs,
-        neoclassical=a["neoclassical"], yanccnn_model=a["yanccnn_model"], rho_start=a["rho_start"], rho_end=a["rho_end"],
+        neoclassical=a["neoclassical"], rho_start=a["rho_start"], rho_end=a["rho_end"],
         evolve_rotation=sym(a["evolve_rotation"]), evolve_densities=sym(a["evolve_densities"]), algorithm=sym(a["algorithm"]), step_limit=a["step_limit"], max_iterations=a["max_iterations"], n_workers=a["n_workers"], n_prepare=a["n_prepare"], resume=a["resume"],
         EFIT_tree=a["EFIT_TREE"], PROFILES_tree=a["PROFILES_TREE"], CER_analysis_types=csv(a["CER_ANALYSIS_TYPE"]), zeff=a["zeff"],
         n_fetch=a["n_fetch"], fetch_timeout=a["fetch_timeout"], max_dt=a["max_dt"], gate_tol=a["gate_tol"], gate_floor=a["gate_floor"],

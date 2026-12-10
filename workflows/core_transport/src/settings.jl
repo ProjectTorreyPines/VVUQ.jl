@@ -2,12 +2,12 @@
 const DEVICE_DEFAULTS = Dict(
     "D3D" => (
         runs=[("TGLFNN", "sat3_em_d3d_azf-1_withnegD"), ("GKNN", "sat3_em_d3d_azf-1_withnegD")],
-        neoclassical="hirshmansigmar", yanccnn_model="yanccnn_d3d_flux",
+        neoclassical="hirshmansigmar",
         rho_start=0.1, evolve_rotation=:flux_match, evolve_densities=:flux_match, lump_ions=true,
         gate_rho_min=0.0, wth_fit_over_efit=nothing),
     "MAST" => (
         runs=[("GKNN", "sat3_em_d3d+mastu+nstx_azf-1"), ("TGLFNN", "sat3_em_d3d+mastu+nstx_azf-1"), ("TGLFNN", "sat3_em_mastu_azf-1")],
-        neoclassical="yanccnn", yanccnn_model="yanccnn_mastu+nstx_flux",
+        neoclassical="hirshmansigmar",
         rho_start=0.2, evolve_rotation=:fixed, evolve_densities=:fixed, lump_ions=nothing,
         gate_rho_min=0.3, wth_fit_over_efit=(0.45, 1.1)))
 
@@ -20,7 +20,7 @@ Options of a validation run for one device (`"D3D"` or `"MAST"`). Values not giv
   - `database`: existing folder with `fuse_prepared_inputs/` (then fetch and prepare are skipped)
   - `shots`: subset of shots for fetch and prepare (empty = all), e.g. to spread shots over jobs
   - `runs`: `(fidelity, model)` pairs; fidelity is the `ActorTGLF` model (`"TGLFNN"`, `"GKNN"`), model the TGLF-NN name
-  - `neoclassical`, `yanccnn_model`: `ActorNeoclassical` model and its surrogate (name or path stem)
+  - `neoclassical`: `ActorNeoclassical` model
   - `rho_start`, `rho_end`: flux matching on rho = rho_start:0.05:rho_end
   - `evolve_rotation`, `evolve_densities`: `:flux_match` or `:fixed`
   - `algorithm`, `step_limit`: solver of the flux matcher (an `ActorFluxMatcher` algorithm) and the largest relative
@@ -45,7 +45,6 @@ Base.@kwdef struct Settings
     shots::Vector{Int} = Int[]
     runs::Vector{Tuple{String,String}}
     neoclassical::String
-    yanccnn_model::String
     rho_start::Float64
     rho_end::Float64 = 0.75
     evolve_rotation::Symbol

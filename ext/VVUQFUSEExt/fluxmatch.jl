@@ -1,4 +1,4 @@
-function VVUQ.fluxmatch_act(; fidelity::AbstractString, model::AbstractString, neoclassical::AbstractString, yanccnn_model::AbstractString="",
+function VVUQ.fluxmatch_act(; fidelity::AbstractString, model::AbstractString, neoclassical::AbstractString,
     rho_transport, evolve_rotation::Symbol=:flux_match, lump_ions::Union{Nothing,Bool}=true, algorithm::Symbol=:simple, step_limit::Real=0.25, max_iterations::Int=500)
     _, act = FUSE.study_parameters(:TGLFdb)
     act.ActorFluxMatcher.evolve_rotation = evolve_rotation
@@ -12,17 +12,10 @@ function VVUQ.fluxmatch_act(; fidelity::AbstractString, model::AbstractString, n
     act.ActorTGLF.tglfnn_model = String(model)
     lump_ions === nothing || (act.ActorTGLF.lump_ions = lump_ions)
     act.ActorNeoclassical.model = Symbol(neoclassical)
-    if neoclassical == "yanccnn" && !isempty(yanccnn_model)
-        act.ActorNeoclassical.yanccnn_model = String(yanccnn_model)
-    end
     return act
 end
 
 function VVUQ.prefetch_models(act)
-    NT = FUSE.NeoclassicalTransport
-    if act.ActorNeoclassical.model == :yanccnn && isdefined(NT, :load_yanccnn_once)
-        NT.load_yanccnn_once(String(act.ActorNeoclassical.yanccnn_model))
-    end
     TT = FUSE.TurbulentTransport
     if act.ActorCoreTransport.model == :FINN && isdefined(TT, :load_finn_model_once)
         name = String(act.ActorFINN.finn_model)
