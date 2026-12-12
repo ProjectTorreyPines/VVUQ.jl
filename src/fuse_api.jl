@@ -18,7 +18,7 @@ write it as a single-time input. Returns a dictionary with the fitted and the EF
 function prepare_mast_slice end
 
 """
-    fluxmatch_act(; fidelity, model, neoclassical, yanccnn_model, rho_transport, evolve_rotation, lump_ions, algorithm, step_limit, max_iterations)
+    fluxmatch_act(; fidelity, model, neoclassical, rho_transport, evolve_rotation, lump_ions, algorithm, step_limit, max_iterations)
 
 Actor parameters of a flux-matching run. `algorithm` is the solver of the flux matcher (default `:simple`), `step_limit`
 the largest relative change of a normalized gradient per iteration of that solver (0.25) and `max_iterations` the
@@ -30,7 +30,7 @@ function fluxmatch_act end
     prefetch_models(act)
 
 Load, in the calling process, the model files that the runs with `act` need and that a registry installation fetches
-on first use (the Yancc-NN weights, the TGLF-NN and GKNN models). Called before the tasks go to the worker processes, so that the workers find the
+on first use (the TGLF-NN and GKNN models). Called before the tasks go to the worker processes, so that the workers find the
 files in place instead of all downloading the same file at once. Needs FUSE.
 """
 function prefetch_models end
